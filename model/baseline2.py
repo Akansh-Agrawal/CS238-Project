@@ -49,12 +49,16 @@ class MPCPolicy:
         horizon: int = 6,
         allow_alerts: bool = False,
         params: Params | None = None,
+        load_scale: float = 1.0,
     ):
         if horizon < 1:
             raise ValueError("horizon must be positive")
+        if load_scale <= 0:
+            raise ValueError("load_scale must be positive")
         self.horizon = horizon
         self.allow_alerts = allow_alerts
         self.params = params or Params()
+        self.load_scale = load_scale
         self.last_alert: int | None = None
         self.alert_age = 99
 
@@ -120,7 +124,7 @@ class MPCPolicy:
                     value = -(
                         step.expected_price * purchased
                         + p.lam * unserved
-                        + p.kappa * q
+                        + (p.kappa / self.load_scale) * q
                     )
                     if q:
                         expected_future = 0.0
@@ -175,22 +179,9 @@ def complete_days(df: pd.DataFrame) -> pd.DataFrame:
     return df[counts == 24]
 
 
-def add_synthetic_price(df: pd.DataFrame, seed: int = 0) -> pd.DataFrame:
-    """Match baseline1's deterministic synthetic-price fallback."""
-    if "price" in df:
-        return df
-    rng = np.random.default_rng(seed)
-    multipliers = df["z"].map({0: 1.0, 1: 2.0, 2: 6.0}).values
-    result = df.copy()
-    result["price"] = (
-        (40 + 30 * result["load_pct"].values)
-        * multipliers
-        * np.exp(rng.normal(0, 0.2, len(result)))
-    )
-    return result
-
-
 def split_days(df: pd.DataFrame, train_frac: float) -> tuple[pd.DataFrame, pd.DataFrame]:
+    if not 0.0 < train_frac < 1.0:
+        raise ValueError("train_frac must be strictly between 0 and 1")
     days = np.array(sorted(set(df.index.date)))
     cut = int(len(days) * train_frac)
     mask = pd.Series(df.index.date, index=df.index)
@@ -273,10 +264,14 @@ def run_day(
         )
         action = policy.act(state, forecast)
         load = float(row["load"]) / load_scale
-        rew, info = reward(state, action, load, float(row["price"]), params)
+        rew, info = reward(
+            state, action, load, float(row["price"]), params, load_scale
+        )
         totals["cost"] += -rew
-        totals["energy_cost"] += float(row["price"]) * info["m"]
-        totals["unserved"] += info["U"]
+        totals["energy_cost"] += (
+            float(row["price"]) * info["m"] * load_scale
+        )
+        totals["unserved"] += info["U"] * load_scale
         totals["alerts"] += action.q
         x, k = info["x_next"], info["k_next"]
         reported_regime = None
@@ -298,8 +293,9 @@ def evaluate(
     policy: MPCPolicy,
     params: Params,
     load_scale: float,
+    seed: int = 0,
 ) -> pd.DataFrame:
-    rng = np.random.default_rng(0)
+    rng = np.random.default_rng(seed)
     rows = []
     for date, day in df.groupby(df.index.date):
         result = run_day(day, policy, train, load_scale, params,
@@ -309,14 +305,24 @@ def evaluate(
             (day["z"] == int(Regime.HIGH_DEMAND)).sum()
         )
         rows.append(result)
-    return pd.DataFrame(rows).set_index("date")
+    result = pd.DataFrame(rows).set_index("date")
+    result["cost_per_avg_load_unit"] = result["cost"] / load_scale
+    result["energy_cost_per_avg_load_unit"] = result["energy_cost"] / load_scale
+    result["unserved_per_avg_load_unit"] = result["unserved"] / load_scale
+    return result
 
 
 def summarize(name: str, result: pd.DataFrame) -> None:
     print(f"\n[{name}] days={len(result)}")
-    print(f"  mean cost/day      : {result['cost'].mean():10.2f}")
-    print(f"  mean energy cost   : {result['energy_cost'].mean():10.2f}")
-    print(f"  mean unserved/day  : {result['unserved'].mean():10.4f}")
+    print("  normalized benchmark metrics (per training-period mean load, MW):")
+    print(f"  mean cost/day      : "
+          f"{result['cost_per_avg_load_unit'].mean():10.4f}")
+    print(f"  mean energy cost   : "
+          f"{result['energy_cost_per_avg_load_unit'].mean():10.4f}")
+    print(f"  mean unserved/day  : "
+          f"{result['unserved_per_avg_load_unit'].mean():10.6f}")
+    print(f"  CAISO-scaled modeled cost/day (not a local bill): "
+          f"{result['cost'].mean():,.2f}")
     print(f"  mean alerts/day    : {result['alerts'].mean():10.2f}")
 
 
@@ -334,8 +340,23 @@ def main() -> None:
         "--fcst",
         nargs="+",
         default=[os.path.join(
-            default_data_dir, "caiso_load_forecast_2025-11_to_2026-11.csv"
+            default_data_dir,
+            "caiso_load_forecast_2025-11_to_2026-11_complete.csv",
         )],
+    )
+    parser.add_argument(
+        "--price",
+        default=os.path.join(
+            default_data_dir,
+            "caiso_lmp_rt_5min_2025-11_to_2026-11_complete.csv",
+        ),
+        help="Complete CAISO 5-minute real-time LMP CSV",
+    )
+    parser.add_argument(
+        "--price-location",
+        choices=["average", *defs.PRICE_LOCATIONS],
+        default="average",
+        help="Use the equal three-hub proxy or one CAISO trading hub",
     )
     parser.add_argument("--train-frac", type=float, default=0.75)
     parser.add_argument("--horizon", type=int, default=6)
@@ -344,17 +365,21 @@ def main() -> None:
     parser.add_argument("--out", default="baseline2_results.csv")
     args = parser.parse_args()
 
-    df = build_hourly(_concat_csvs(args.load), _concat_csvs(args.fcst))
+    df = build_hourly(
+        _concat_csvs(args.load), _concat_csvs(args.fcst), args.price,
+        args.price_location,
+    )
     defs.check_coverage(df)
     df = complete_days(df)
-    df["z"] = label_regimes(df)
-    df = add_synthetic_price(df, args.seed)
+    train_unlabeled, _ = split_days(df, args.train_frac)
+    thresholds = defs.fit_regime_thresholds(train_unlabeled)
+    df["z"] = label_regimes(df, thresholds)
     train, test = split_days(df, args.train_frac)
     params = Params()
     load_scale = float(train["load"].mean())
-    policy = MPCPolicy(args.horizon, args.allow_alerts, params)
-    train_result = evaluate(train, train, policy, params, load_scale)
-    result = evaluate(test, train, policy, params, load_scale)
+    policy = MPCPolicy(args.horizon, args.allow_alerts, params, load_scale)
+    train_result = evaluate(train, train, policy, params, load_scale, args.seed)
+    result = evaluate(test, train, policy, params, load_scale, args.seed)
     summarize("TRAIN", train_result)
     summarize("TEST", result)
     result.to_csv(args.out)

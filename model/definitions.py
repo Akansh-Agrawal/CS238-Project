@@ -4,7 +4,7 @@ POMDP definitions for "Watt Comes Next?" (CS238 project).
 State  s=(x, z, tau, k)   x: SoC level, z: HIDDEN regime, tau: hour, k: alerts left
 Action a=(u, q)           u: charge/hold/discharge, q: buy alert (needs k>0)
 Obs    o=(r, price, y)    r: load residual, price: RT price, y: alert (if q=1)
-Reward R = -(price*m + lam*U + kappa*q)
+Reward R = -(price*m + lam*U + kappa*q), with load scaled to physical MWh
 
 Changes vs v1
   * battery step = 0.08 of average load per level (was 1.0 = whole load), so
@@ -16,7 +16,8 @@ Changes vs v1
   * ramp computed on a true hourly grid (gaps no longer corrupt diff)
   * belief_update can use the price likelihood
   * next_state() added: one sampled step of the dynamics
-Load is assumed NORMALISED (average load = 1 unit) when used with Params.
+Load is normalized by the training-period mean; reward accounting converts
+normalized energy back to MWh using that mean.
 """
 from __future__ import annotations
 
@@ -27,6 +28,11 @@ import numpy as np
 import pandas as pd
 
 TZ = "America/Los_Angeles"
+PRICE_LOCATIONS = (
+    "TH_NP15_GEN-APND",
+    "TH_SP15_GEN-APND",
+    "TH_ZP26_GEN-APND",
+)
 
 
 # ----------------------------------------------------------------------------
@@ -73,11 +79,11 @@ class Obs:
 @dataclass
 class Params:
     n_levels: int = 6               # SoC levels 0..5
-    batt_step_mwh: float = 0.08     # energy per level, in units of avg hourly load
+    batt_step_mwh: float = 0.08     # normalized avg-hourly-load units per level
     eta: float = 0.92               # one-way efficiency
     k0: int = 3                     # alerts per day
     kappa: float = 50.0             # alert cost (sweep this)
-    lam: float = 500.0              # $/unit unserved energy (VoLL-like)
+    lam: float = 500.0              # $/MWh unserved energy (VoLL-like)
     eps: float = 0.1                # alert error prob
     # purchase cap per regime as fraction of the hour's load. PLACEHOLDERS.
     # HIGH_DEMAND < 1 means you cannot buy your full need -> unserved energy.
@@ -96,16 +102,24 @@ def battery_step(x: int, u: Batt, p: Params):
 
 
 def reward(s: State, a: Action, load_mwh: float, price: float,
-           p: Params) -> tuple[float, dict]:
-    """R = -(price * m + lam * U + kappa * q)"""
+           p: Params, load_scale: float = 1.0) -> tuple[float, dict]:
+    """Return negative modeled cost in dollars for one hourly step.
+
+    ``load_mwh`` is normalized by the training-period mean; ``load_scale``
+    converts energy terms back to physical MWh. Alert cost is already dollars.
+    """
     if a.q and s.k <= 0:
         raise ValueError("alert not allowed with k=0")
+    if load_scale <= 0:
+        raise ValueError("load_scale must be positive")
     x_next, delta = battery_step(s.x, a.u, p)
     need = max(0.0, load_mwh + delta)                 # energy to buy
     cap = p.cap_frac[s.z] * load_mwh                  # market cap in this regime
     m = min(need, cap)                                # purchased
     U = need - m                                      # unserved energy
-    r = -(price * m + p.lam * U + p.kappa * a.q)
+    r = -(price * m * load_scale
+          + p.lam * U * load_scale
+          + p.kappa * a.q)
     return r, dict(m=m, U=U, x_next=x_next, k_next=s.k - a.q)
 
 
@@ -135,6 +149,8 @@ def _to_local(d: pd.DataFrame, cols) -> None:
 
 
 def build_hourly(load_csv: str, fcst_csv: str,
+                 price_csv: str | None = None,
+                 price_location: str = "average",
                  day_ahead_only: bool = True) -> pd.DataFrame:
     load = pd.read_csv(load_csv)
     fc = pd.read_csv(fcst_csv)
@@ -154,13 +170,83 @@ def build_hourly(load_csv: str, fcst_csv: str,
             .drop_duplicates("Interval Start", keep="last")
             .set_index("Interval Start")["Load Forecast"].rename("fcst"))
 
-    df = pd.concat([hl, fc], axis=1)
+    series = [hl, fc]
+    if price_csv is not None:
+        prices = pd.read_csv(price_csv)
+        required = {"Interval Start", "Location", "LMP"}
+        missing_columns = required - set(prices.columns)
+        if missing_columns:
+            raise ValueError(
+                f"Price CSV is missing required columns: {sorted(missing_columns)}"
+            )
+        prices["Interval Start"] = (
+            pd.to_datetime(prices["Interval Start"], utc=True)
+            .dt.tz_convert(TZ)
+        )
+        prices["LMP"] = pd.to_numeric(prices["LMP"], errors="coerce")
+        if price_location == "average":
+            selected_locations = PRICE_LOCATIONS
+        elif price_location in PRICE_LOCATIONS:
+            selected_locations = (price_location,)
+        else:
+            raise ValueError(
+                f"price_location must be 'average' or one of {PRICE_LOCATIONS}"
+            )
+        prices = prices[prices["Location"].isin(selected_locations)]
+        if prices.duplicated(["Interval Start", "Location"]).any():
+            raise ValueError("Price CSV has duplicate interval/location rows")
+
+        by_hub = prices.pivot(
+            index="Interval Start", columns="Location", values="LMP"
+        )
+        missing_hubs = set(selected_locations) - set(by_hub.columns)
+        if missing_hubs:
+            raise ValueError(
+                f"Price CSV is missing hub(s): {sorted(missing_hubs)}"
+            )
+        by_hub = by_hub.loc[:, list(selected_locations)].sort_index()
+        if by_hub.isna().any().any():
+            raise ValueError(
+                "Price CSV has missing or non-numeric LMPs for a selected hub"
+            )
+
+        selected_price = (
+            by_hub.mean(axis=1) if price_location == "average"
+            else by_hub[price_location]
+        ).sort_index()
+        if selected_price.index.has_duplicates:
+            raise ValueError("Price CSV has duplicate timestamps")
+        hourly_prices = selected_price.resample("1h").mean().rename("price")
+        interval_counts = selected_price.resample("1h").count()
+        if (interval_counts != 12).any():
+            raise ValueError(
+                "Price CSV has incomplete five-minute intervals within an hour"
+            )
+        series.append(hourly_prices)
+
+    df = pd.concat(series, axis=1)
+    missing_forecast = df["load"].notna() & df["fcst"].isna()
+    if missing_forecast.any():
+        raise ValueError(
+            f"Day-ahead forecast is missing for "
+            f"{int(missing_forecast.sum())} load hours"
+        )
+    if price_csv is not None:
+        missing_price = df["load"].notna() & df["fcst"].notna() & df["price"].isna()
+        if missing_price.any():
+            raise ValueError(
+                f"Price data is missing {int(missing_price.sum())} "
+                "load/forecast hours"
+            )
     df["ramp"] = (df["load"] - df["load"].shift(2)) / df["fcst"]   # true 2-h ramp
-    df = df.dropna(subset=["load", "fcst", "ramp"])
+    required = ["load", "fcst", "ramp"]
+    if price_csv is not None:
+        required.append("price")
+    df = df.dropna(subset=required)
     df["hour"] = df.index.hour
     df["resid"] = (df["load"] - df["fcst"]) / df["fcst"]           # observed r_t
     df["load_pct"] = df["load"].rank(pct=True)   # convenience only (not used for labels)
-    # price: join gridstatus real-time price here as df["price"]
+    # An optional validated real-time LMP file can be joined above as df["price"].
     return df
 
 

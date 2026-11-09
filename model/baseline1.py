@@ -57,21 +57,9 @@ def complete_days(df: pd.DataFrame) -> pd.DataFrame:
     return df[cnt == 24]
 
 
-def add_synthetic_price(df: pd.DataFrame, seed: int = 0) -> pd.DataFrame:
-    """PLACEHOLDER price if no real price column is joined: grows with load
-    percentile, multiplied by regime, lognormal noise. Replace with gridstatus
-    real-time price (df['price']) as soon as you have it."""
-    if "price" in df:
-        return df
-    rng = np.random.default_rng(seed)
-    mult = df["z"].map({0: 1.0, 1: 2.0, 2: 6.0}).values
-    df = df.copy()
-    df["price"] = (40 + 30 * df["load_pct"].values) * mult * \
-        np.exp(rng.normal(0, 0.2, len(df)))
-    return df
-
-
 def split_days(df: pd.DataFrame, train_frac: float):
+    if not 0.0 < train_frac < 1.0:
+        raise ValueError("train_frac must be strictly between 0 and 1")
     days = np.array(sorted(set(df.index.date)))
     cut = int(len(days) * train_frac)
     tr, te = set(days[:cut]), set(days[cut:])
@@ -162,10 +150,12 @@ def run_day(day: pd.DataFrame, pol: RuleBasedPolicy, p: Params,
         tau, z = int(row["hour"]), Regime(int(row["z"]))
         a = pol.act(x, k, tau, p.n_levels)
         load = row["load"] / load_scale
-        rew, info = reward(State(x, z, tau, k), a, load, row["price"], p)
+        rew, info = reward(
+            State(x, z, tau, k), a, load, row["price"], p, load_scale
+        )
         tot["cost"] += -rew
-        tot["energy_cost"] += row["price"] * info["m"]
-        tot["unserved"] += info["U"]
+        tot["energy_cost"] += row["price"] * info["m"] * load_scale
+        tot["unserved"] += info["U"] * load_scale
         tot["alerts"] += a.q
         x, k = info["x_next"], info["k_next"]
         # emit o_t, used at t+1
@@ -186,19 +176,27 @@ def evaluate(df: pd.DataFrame, pol: RuleBasedPolicy, p: Params,
         t["date"] = d
         t["n_highdemand_hours"] = int((day["z"] == int(Regime.HIGH_DEMAND)).sum())
         rows.append(t)
-    return pd.DataFrame(rows).set_index("date")
+    result = pd.DataFrame(rows).set_index("date")
+    result["cost_per_avg_load_unit"] = result["cost"] / load_scale
+    result["energy_cost_per_avg_load_unit"] = result["energy_cost"] / load_scale
+    result["unserved_per_avg_load_unit"] = result["unserved"] / load_scale
+    return result
 
 
 def summarize(name: str, res: pd.DataFrame):
     print(f"\n[{name}] days={len(res)}")
-    print(f"  mean cost/day      : {res['cost'].mean():10.2f}")
-    print(f"  mean energy cost   : {res['energy_cost'].mean():10.2f}")
-    print(f"  mean unserved/day  : {res['unserved'].mean():10.4f}")
+    print("  normalized benchmark metrics (per training-period mean load, MW):")
+    print(f"  mean cost/day      : {res['cost_per_avg_load_unit'].mean():10.4f}")
+    print(f"  mean energy cost   : {res['energy_cost_per_avg_load_unit'].mean():10.4f}")
+    print(f"  mean unserved/day  : {res['unserved_per_avg_load_unit'].mean():10.6f}")
+    print(f"  CAISO-scaled modeled cost/day (not a local bill): "
+          f"{res['cost'].mean():,.2f}")
     print(f"  mean alerts/day    : {res['alerts'].mean():10.2f}")
     hd = res[res["n_highdemand_hours"] > 0]
     if len(hd):
-        print(f"  on high-demand days ({len(hd)}): cost {hd['cost'].mean():.2f}, "
-              f"unserved {hd['unserved'].mean():.4f}")
+        print(f"  on high-demand days ({len(hd)}): normalized cost "
+              f"{hd['cost_per_avg_load_unit'].mean():.4f}, normalized unserved "
+              f"{hd['unserved_per_avg_load_unit'].mean():.6f}")
 
 
 # ----------------------------------------------------------------------------
@@ -208,7 +206,18 @@ def main():
     ap.add_argument("--load", nargs="+", help="5-min load CSV(s)",
                     default=[str(data / "caiso_load_2025-11_to_2026-11.csv")])
     ap.add_argument("--fcst", nargs="+", help="hourly forecast CSV(s)",
-                    default=[str(data / "caiso_load_forecast_2025-11_to_2026-11.csv")])
+                    default=[str(data / "caiso_load_forecast_2025-11_to_2026-11_complete.csv")])
+    ap.add_argument(
+        "--price",
+        default=str(data / "caiso_lmp_rt_5min_2025-11_to_2026-11_complete.csv"),
+        help="Complete CAISO 5-minute real-time LMP CSV",
+    )
+    ap.add_argument(
+        "--price-location",
+        choices=["average", *defs.PRICE_LOCATIONS],
+        default="average",
+        help="Use the equal three-hub proxy or one CAISO trading hub",
+    )
     ap.add_argument("--train-frac", type=float, default=0.75)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--variant", choices=["a", "b", "both"], default="both",
@@ -216,12 +225,15 @@ def main():
     ap.add_argument("--out", default="baseline1_results.csv")
     args = ap.parse_args()
 
-    df = build_hourly(_concat_csvs(args.load), _concat_csvs(args.fcst))
+    df = build_hourly(
+        _concat_csvs(args.load), _concat_csvs(args.fcst), args.price,
+        args.price_location,
+    )
     defs.check_coverage(df)
     df = complete_days(df)
-    df["z"] = label_regimes(df)          # heuristic truth for the simulator
-    df = add_synthetic_price(df, args.seed)
-
+    train_unlabeled, _ = split_days(df, args.train_frac)
+    thresholds = defs.fit_regime_thresholds(train_unlabeled)
+    df["z"] = label_regimes(df, thresholds)
     train, test = split_days(df, args.train_frac)
     print(f"train: {train.index.min()} -> {train.index.max()} "
           f"({len(set(train.index.date))} days)")
