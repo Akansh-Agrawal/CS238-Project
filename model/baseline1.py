@@ -222,8 +222,12 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--variant", choices=["a", "b", "both"], default="both",
                     help="a: never alert (q=0), b: buys alerts (q=1), both: run both")
-    ap.add_argument("--out", default="baseline1_results.csv")
+    ap.add_argument(
+        "--out",
+        default=str(data.parent / "results" / "baseline1_results.csv"),
+    )
     args = ap.parse_args()
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
 
     df = build_hourly(
         _concat_csvs(args.load), _concat_csvs(args.fcst), args.price,
