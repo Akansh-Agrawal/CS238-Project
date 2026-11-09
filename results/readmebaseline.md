@@ -137,69 +137,89 @@ day-ahead point load forecasts. It estimates hourly regime probabilities and
 regime-specific mean prices from training data, applies the first planned
 action, then replans at the next hour. It does not use realized future test
 load or price in its plan. Alerts are **off by default**; `--allow-alerts`
-enables the separate alert-planning option. The comparisons below used the
-default no-alert setting.
+enables the separate alert-planning option. Both no-alert and alert-enabled
+MPC test runs are reported below.
 
 ## 5. Runs and test results checked
 
 Run the average-price comparisons from the project root:
 
 ```bash
-./.venv/bin/python model/baseline1.py --variant a --out model/baseline1_normalized_results.csv
-./.venv/bin/python model/baseline1.py --variant b --out model/baseline1_alert_results.csv
-./.venv/bin/python model/baseline2.py --out model/baseline2_normalized_results.csv
+./.venv/bin/python model/baseline1.py --variant a --out results/baseline1_normalized_results.csv
+./.venv/bin/python model/baseline1.py --variant b --out results/baseline1_alert_results.csv
+./.venv/bin/python model/baseline2.py --out results/baseline2_normalized_results.csv
+./.venv/bin/python model/baseline2.py --allow-alerts --out results/baseline2_alert_results.csv
 ```
 
 Baseline 1 appends `_a` or `_b` to the supplied output stem. For example, the
-first command writes `model/baseline1_normalized_results_a.csv`.
+first command writes `results/baseline1_normalized_results_a.csv`. By default,
+both scripts now write their output files to the project `results/` folder.
 
 The following are means over the **same 91 test days**. Cost and energy cost
 use $ per MW of training mean load per day; unserved energy uses MWh per MW of
 training mean load per day. Baseline 1b's normalized per-day output is saved
-in `model/baseline1_alert_results_b.csv`.
+in `results/baseline1_alert_results_b.csv`.
+The MPC alert-enabled result is saved in `results/baseline2_alert_results.csv`.
 
-### Alert ablation and policy comparison (equal three-hub average)
+### Combined price-location and alert sensitivity
 
-| Policy | Mean cost | Mean energy cost | Mean unserved | Alerts/day |
-|---|---:|---:|---:|---:|
-| Baseline 1a, no alerts | 1,358.60 | 1,333.51 | 0.050187 | 0.00 |
-| Baseline 1b, alert rule enabled | 1,358.61 | 1,333.52 | 0.050187 | 0.25 |
-| Baseline 2 MPC, alerts disabled | 1,362.58 | 1,336.28 | 0.052613 | 0.00 |
+All four price choices were tested with all four policies: Baseline 1a (rule,
+alerts off), Baseline 1b (rule, alert trigger enabled), MPC (alerts off), and
+MPC (alerts enabled). Rows are means over the same 91 test days. Cost and
+energy cost are $ per MW of training mean load per day; unserved energy is
+MWh per MW of training mean load per day.
 
-All cost columns are $ per MW of training mean load per day; unserved is MWh
-per MW of training mean load per day. On these test dates, Baseline 1b used an
-average of 0.25 alerts/day but did not reduce modeled unserved energy compared
-with 1a. Its average cost and energy cost were slightly higher than 1a, so this
-alert rule did not show a benefit in this run.
+| Price input | Policy | Mean cost | Mean energy cost | Mean unserved | Alerts/day |
+|---|---|---:|---:|---:|---:|
+| Equal 3-hub average | Baseline 1a | 1,358.60 | 1,333.51 | 0.050187 | 0.00 |
+| Equal 3-hub average | Baseline 1b | 1,358.61 | 1,333.52 | 0.050187 | 0.25 |
+| Equal 3-hub average | MPC, alerts off | 1,362.58 | 1,336.28 | 0.052613 | 0.00 |
+| Equal 3-hub average | MPC, alerts on | 1,362.37 | 1,336.05 | 0.052613 | 3.00 |
+| NP15 | Baseline 1a | 1,401.54 | 1,377.25 | 0.048569 | 0.00 |
+| NP15 | Baseline 1b | 1,401.57 | 1,377.28 | 0.048569 | 0.24 |
+| NP15 | MPC, alerts off | 1,405.71 | 1,379.40 | 0.052613 | 0.00 |
+| NP15 | MPC, alerts on | 1,405.53 | 1,379.21 | 0.052613 | 3.00 |
+| SP15 | Baseline 1a | 1,420.03 | 1,394.53 | 0.050995 | 0.00 |
+| SP15 | Baseline 1b | 1,420.04 | 1,394.55 | 0.050995 | 0.25 |
+| SP15 | MPC, alerts off | 1,424.38 | 1,398.07 | 0.052613 | 0.00 |
+| SP15 | MPC, alerts on | 1,423.73 | 1,397.42 | 0.052613 | 3.00 |
+| ZP26 | Baseline 1a | 1,252.82 | 1,228.13 | 0.049378 | 0.00 |
+| ZP26 | Baseline 1b | 1,252.86 | 1,228.17 | 0.049378 | 0.26 |
+| ZP26 | MPC, alerts off | 1,258.07 | 1,231.76 | 0.052613 | 0.00 |
+| ZP26 | MPC, alerts on | 1,257.84 | 1,231.53 | 0.052613 | 3.00 |
 
-### Price-location sensitivity (no-alert Baseline 1a vs no-alert MPC)
+For each price input, Baseline 1b used about 0.24-0.26 alerts/day and did not
+change modeled unserved energy relative to Baseline 1a; its mean costs were
+slightly higher. Alert-enabled MPC bought all three available alerts each day.
+It had slightly lower mean cost than no-alert MPC at each price input, but
+unserved energy was unchanged. These modest differences are specific to the
+assumed alert price and simulated alert accuracy.
 
-| Price used | Baseline 1a cost | Baseline 1a unserved | MPC cost | MPC unserved |
-|---|---:|---:|---:|---:|
-| Equal NP15/SP15/ZP26 average | 1,358.60 | 0.050187 | 1,362.58 | 0.052613 |
-| NP15 | 1,401.54 | 0.048569 | 1,405.71 | 0.052613 |
-| SP15 | 1,420.03 | 0.050995 | 1,424.38 | 0.052613 |
-| ZP26 | 1,252.82 | 0.049378 | 1,258.07 | 0.052613 |
+The alert price is a modeling parameter (`kappa = $50/alert`), not a measured
+CAISO fee. A price sensitivity such as $0, $50, and $150 per alert is a useful
+next experiment. It has **not** been run or included in the table; the current
+scripts do not expose `kappa` as a command-line option, so this sweep requires
+adding a parameter option or otherwise changing the model configuration.
 
-Cost and unserved columns have the same normalized units as the first table.
-Across the 91 paired test days, MPC had lower total cost than Baseline 1a on
-35 days for the average price (and 40, 33, and 36 days for NP15, SP15, and
-ZP26); it had lower unserved energy on **zero** paired days in each comparison.
-The mean cost was lower for Baseline 1a for all four price choices. MPC's
-unserved-energy result is identical across price choices here because the
-shortage cap and heuristic regime labels—not the selected LMP—determine
-unserved energy in this setup.
+The source result CSVs (daily test records) are stored under `results/`:
+`baseline1_*sensitivity*`, `baseline1b_*sensitivity*`,
+`baseline2_*sensitivity*`, and `baseline2b_*sensitivity*`. The older
+`baseline1_realprice_*` and `baseline2_realprice_*` files are retained there
+as well. The combined 16-row policy/location summary is
+`results/baseline_sensitivity_summary.csv`.
 
 ## 6. What can and cannot be inferred
 
 * In this particular split and with these assumptions, the simple rule
-  controller has a slightly lower test-period mean modeled cost and less
-  modeled unserved energy than the current MPC. This is a result about these
-  implementations and this simulated objective, not proof that rules are
-  generally better than MPC.
+  controller without alerts has the lowest mean modeled cost across the four
+  price inputs. Alert-enabled MPC is slightly cheaper than no-alert MPC, but
+  still costs more on average than either rule policy in these runs. This is a
+  result about these implementations and this simulated objective, not proof
+  that rules are generally better than MPC.
 * The within-test-day wins go both ways on cost, while MPC does not improve
-  unserved energy on any of the paired days. A single average should therefore
-  not be presented as a universal policy ranking.
+  mean unserved energy when alerts are enabled; it buys all three alerts/day
+  under the current assumed alert price. A single average should therefore not
+  be presented as a universal policy ranking.
 * The hub sensitivity changes the price-driven cost level but preserves the
   ordering in these runs. This supports reporting the result as fairly stable
   to these three price inputs, while still acknowledging that their equal
@@ -214,13 +234,15 @@ unserved energy in this setup.
 
 ## 7. Other price-location runs
 
-Use the same split and inputs for a reproducible single-hub sensitivity:
+Use these commands for all four policies at one hub (example: NP15):
 
 ```bash
-./.venv/bin/python model/baseline1.py --price-location TH_NP15_GEN-APND --variant a --out model/baseline1_np15_sensitivity.csv
-./.venv/bin/python model/baseline2.py --price-location TH_NP15_GEN-APND --out model/baseline2_np15_sensitivity.csv
+./.venv/bin/python model/baseline1.py --price-location TH_NP15_GEN-APND --variant a --out results/baseline1_np15_sensitivity.csv
+./.venv/bin/python model/baseline1.py --price-location TH_NP15_GEN-APND --variant b --out results/baseline1b_np15_sensitivity.csv
+./.venv/bin/python model/baseline2.py --price-location TH_NP15_GEN-APND --out results/baseline2_np15_sensitivity.csv
+./.venv/bin/python model/baseline2.py --price-location TH_NP15_GEN-APND --allow-alerts --out results/baseline2b_np15_sensitivity.csv
 ```
 
 Replace `TH_NP15_GEN-APND` with `TH_SP15_GEN-APND` or
-`TH_ZP26_GEN-APND` to repeat. The default `--price-location average` runs the
-equal three-hub proxy.
+`TH_ZP26_GEN-APND` to repeat, and update the output filenames accordingly.
+The default `--price-location average` runs the equal three-hub proxy.

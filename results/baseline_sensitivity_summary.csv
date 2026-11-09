@@ -1,0 +1,17 @@
+price_input,policy,mean_cost_per_avg_load_unit,mean_energy_cost_per_avg_load_unit,mean_unserved_per_avg_load_unit,mean_alerts_per_day,test_days,source_csv
+Equal 3-hub average,Baseline 1a,1358.5987124171,1333.5054571671,0.0501865105,0.0000000000,91,baseline1_normalized_results_a.csv
+Equal 3-hub average,Baseline 1b,1358.6127532260,1333.5189560598,0.0501865105,0.2527472527,91,baseline1_alert_results_b.csv
+Equal 3-hub average,"MPC, alerts off",1362.5838834001,1336.2774413369,0.0526128841,0.0000000000,91,baseline2_normalized_results.csv
+Equal 3-hub average,"MPC, alerts on",1362.3657021201,1336.0528277482,0.0526128841,3.0000000000,91,baseline2_alert_results.csv
+NP15,Baseline 1a,1401.5363468925,1377.2518828513,0.0485689281,0.0000000000,91,baseline1_np15_sensitivity_a.csv
+NP15,Baseline 1b,1401.5672742619,1377.2822918660,0.0485689281,0.2417582418,91,baseline1b_np15_sensitivity_b.csv
+NP15,"MPC, alerts off",1405.7054766101,1379.3990345469,0.0526128841,0.0000000000,91,baseline2_np15_sensitivity.csv
+NP15,"MPC, alerts on",1405.5265384342,1379.2136640623,0.0526128841,3.0000000000,91,baseline2b_np15_sensitivity.csv
+SP15,Baseline 1a,1420.0304773643,1394.5328265098,0.0509953017,0.0000000000,91,baseline1_sp15_sensitivity_a.csv
+SP15,Baseline 1b,1420.0448308962,1394.5466381256,0.0509953017,0.2527472527,91,baseline1b_sp15_sensitivity_b.csv
+SP15,"MPC, alerts off",1424.3791104162,1398.0726683529,0.0526128841,0.0000000000,91,baseline2_sp15_sensitivity.csv
+SP15,"MPC, alerts on",1423.7288336696,1397.4159592977,0.0526128841,3.0000000000,91,baseline2b_sp15_sensitivity.csv
+ZP26,Baseline 1a,1252.8206491116,1228.1317894660,0.0493777193,0.0000000000,91,baseline1_zp26_sensitivity_a.csv
+ZP26,Baseline 1b,1252.8642822959,1228.1748571725,0.0493777193,0.2637362637,91,baseline1b_zp26_sensitivity_b.csv
+ZP26,"MPC, alerts off",1258.0682302896,1231.7617882263,0.0526128841,0.0000000000,91,baseline2_zp26_sensitivity.csv
+ZP26,"MPC, alerts on",1257.8417342564,1231.5288598845,0.0526128841,3.0000000000,91,baseline2b_zp26_sensitivity.csv

@@ -362,8 +362,12 @@ def main() -> None:
     parser.add_argument("--horizon", type=int, default=6)
     parser.add_argument("--allow-alerts", action="store_true")
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--out", default="baseline2_results.csv")
+    parser.add_argument(
+        "--out",
+        default=os.path.join(project_root, "results", "baseline2_results.csv"),
+    )
     args = parser.parse_args()
+    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
 
     df = build_hourly(
         _concat_csvs(args.load), _concat_csvs(args.fcst), args.price,
