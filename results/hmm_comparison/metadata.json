@@ -1,0 +1,86 @@
+{
+  "train_days": 271,
+  "test_days": 91,
+  "test_start": "2026-08-02",
+  "test_end": "2026-10-31",
+  "params": {
+    "n_levels": 6,
+    "batt_step_mwh": 0.08,
+    "eta": 0.92,
+    "k0": 3,
+    "kappa": 50.0,
+    "lam": 500.0,
+    "eps": 0.1,
+    "cap_frac": {
+      "0": 1.5,
+      "1": 1.2,
+      "2": 0.9
+    }
+  },
+  "training_mean_load": 23319.77644526445,
+  "seeds": [
+    0
+  ],
+  "grid_resolution": 16,
+  "thresholds": {
+    "ramp_hi": 0.1096526656105684,
+    "resid_ramp": 0.01362246774426069,
+    "resid_hi": 0.04807739562123661,
+    "load_hi": 28224.158333333333
+  },
+  "source_sha256": {
+    "data/caiso_load_2025-11_to_2026-11.csv": "245108c8d3d665ac8514dc5f0fb7fb083e8eaa9747118275d4f17783953937ec",
+    "data/caiso_load_forecast_2025-11_to_2026-11_complete.csv": "9fe000838c70c9af8d9ebcaee26ce9f6f700160fb03ba8e5b69790c5ccfddcf3",
+    "data/caiso_lmp_rt_5min_2025-11_to_2026-11_complete.csv": "606535d7237e7760bad09e208268904a6c2c79093d1eb7a063a1c33f89f9eccb",
+    "model/regime_hmm.py": "2a76ea128c84e8cf853c533870df319f957ebe8faedffe2f50a8aa091f434088",
+    "model/pomdp.py": "fad5690ddc74508cc50a629adef965a86717dd8b1eae392e1e58633ce9d5a8bc",
+    "model/pbvi.py": "ba0613e9de89fa5c750445d9a21c6bf94fdcf2c30e7761e7f526c67a80b3324b",
+    "model/definitions.py": "6c2af2eaef1fda2e616ddd602407b4590dda73adef3418ca24399ce00fb6e4e6",
+    "model/baseline1.py": "638bb6bc4f21c64238bf509d1b13f29032acb7fb1f44c0b8373d08d1bc688d55",
+    "model/baseline2.py": "578f94926da5853ca194764f4d2a70d40f89b32e9546f6c709ca0f5cd8f8f6f0",
+    "model/compare_hmm.py": "550cdf910c4a45a656598da8020a9264715766b76961327562e5f6228beb8b08"
+  },
+  "diagnostics": {
+    "hmm": {
+      "passive_log_likelihood_per_hour": -2.189265718153359,
+      "proxy_brier_score": 0.44150164029831956,
+      "high_demand_brier_score": 0.014519301210811247,
+      "mean_predicted_high_demand": 0.0035389567291312625,
+      "actual_high_demand_fraction": 0.014652014652014652,
+      "observation_hours": 2184
+    },
+    "proxy": {
+      "passive_log_likelihood_per_hour": -2.6375217442504626,
+      "proxy_brier_score": 0.3219773271798297,
+      "high_demand_brier_score": 0.015325819599572557,
+      "mean_predicted_high_demand": 0.029204617531511257,
+      "actual_high_demand_fraction": 0.014652014652014652,
+      "observation_hours": 2184
+    }
+  },
+  "scoring": "Original proxy labels, shortage caps, reward and alert truth unchanged",
+  "fitting": "Three latent states; passive-observation EM; chronological validation selection",
+  "alignment": "Soft training proxy contingency; no learned state ID sets a purchase cap",
+  "baseline_references": {
+    "rule_h0_no_alerts": {
+      "source": "results/baseline1_normalized_results_a.csv",
+      "sha256": "2f5d79241c503a05921d4cfdceeb9656cefdf6b77d761975f56ef25e99d6399a"
+    },
+    "rule_h0_alerts": {
+      "source": "results/baseline1_alert_results_b.csv",
+      "sha256": "c79118a85ea4b16fef9ae9a5dba2ad8198dcec2921299f7051adc518539eb631"
+    },
+    "mpc_h6_no_alerts": {
+      "source": "results/baseline2_normalized_results.csv",
+      "sha256": "548d6063390e525085ddb77a260579fa40649c4772aa21c7e6f931eb94b0522c"
+    },
+    "mpc_h6_alerts": {
+      "source": "results/baseline2_alert_results.csv",
+      "sha256": "a274dfe4ad512ebda97f6487155529f83db80b46cf097162d96d95f319db3d2b"
+    },
+    "mpc_h24_no_alerts": {
+      "source": "results/pomdp_comparison/mpc_h24_no_alerts.csv",
+      "sha256": "2c1ca4b6cee5c80a9daf320ae0f8305951a7ba862b8bf7080f8bc51964df5ead"
+    }
+  }
+}
