@@ -1,0 +1,44 @@
+{
+  "commit": "677f020dc021b48094bfa80f9833a75e62f38fd2",
+  "train_days": 271,
+  "test_days": 91,
+  "test_start": "2026-08-02",
+  "test_end": "2026-10-31",
+  "seed": 0,
+  "grid_resolution": 16,
+  "belief_points": 153,
+  "params": {
+    "n_levels": 6,
+    "batt_step_mwh": 0.08,
+    "eta": 0.92,
+    "k0": 3,
+    "kappa": 50.0,
+    "lam": 500.0,
+    "eps": 0.1,
+    "cap_frac": {
+      "0": 1.5,
+      "1": 1.2,
+      "2": 0.9
+    }
+  },
+  "high_demand_hours": 32,
+  "high_demand_days": 5,
+  "price": "equal three-hub average",
+  "bootstrap": {
+    "type": "paired circular block",
+    "block_days": 7,
+    "resamples": 10000,
+    "seed": 238
+  },
+  "source_sha256": {
+    "model/definitions.py": "6c2af2eaef1fda2e616ddd602407b4590dda73adef3418ca24399ce00fb6e4e6",
+    "model/baseline1.py": "638bb6bc4f21c64238bf509d1b13f29032acb7fb1f44c0b8373d08d1bc688d55",
+    "model/baseline2.py": "578f94926da5853ca194764f4d2a70d40f89b32e9546f6c709ca0f5cd8f8f6f0",
+    "model/pomdp.py": "790763ac41baac8f3da250acc6640d7174056beff5e43f47b276aa2e30b5525e",
+    "model/pbvi.py": "ba0613e9de89fa5c750445d9a21c6bf94fdcf2c30e7761e7f526c67a80b3324b",
+    "data/caiso_load_2025-11_to_2026-11.csv": "245108c8d3d665ac8514dc5f0fb7fb083e8eaa9747118275d4f17783953937ec",
+    "data/caiso_load_forecast_2025-11_to_2026-11_complete.csv": "9fe000838c70c9af8d9ebcaee26ce9f6f700160fb03ba8e5b69790c5ccfddcf3",
+    "data/caiso_lmp_rt_5min_2025-11_to_2026-11_complete.csv": "606535d7237e7760bad09e208268904a6c2c79093d1eb7a063a1c33f89f9eccb"
+  },
+  "replay_notes": "Original baseline RNG conventions retained; alert draws are not coupled by hour across implementations."
+}
