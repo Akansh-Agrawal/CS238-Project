@@ -38,7 +38,7 @@
     "model/definitions.py": "6c2af2eaef1fda2e616ddd602407b4590dda73adef3418ca24399ce00fb6e4e6",
     "model/baseline1.py": "638bb6bc4f21c64238bf509d1b13f29032acb7fb1f44c0b8373d08d1bc688d55",
     "model/baseline2.py": "578f94926da5853ca194764f4d2a70d40f89b32e9546f6c709ca0f5cd8f8f6f0",
-    "model/compare_hmm.py": "550cdf910c4a45a656598da8020a9264715766b76961327562e5f6228beb8b08"
+    "model/compare_hmm.py": "2715a0d25d38e98752bb63fab477d328a8d3a9a4c9a595106ad8522c4713e675"
   },
   "diagnostics": {
     "hmm": {
@@ -60,27 +60,5 @@
   },
   "scoring": "Original proxy labels, shortage caps, reward and alert truth unchanged",
   "fitting": "Three latent states; passive-observation EM; chronological validation selection",
-  "alignment": "Soft training proxy contingency; no learned state ID sets a purchase cap",
-  "baseline_references": {
-    "rule_h0_no_alerts": {
-      "source": "results/baseline1_normalized_results_a.csv",
-      "sha256": "2f5d79241c503a05921d4cfdceeb9656cefdf6b77d761975f56ef25e99d6399a"
-    },
-    "rule_h0_alerts": {
-      "source": "results/baseline1_alert_results_b.csv",
-      "sha256": "c79118a85ea4b16fef9ae9a5dba2ad8198dcec2921299f7051adc518539eb631"
-    },
-    "mpc_h6_no_alerts": {
-      "source": "results/baseline2_normalized_results.csv",
-      "sha256": "548d6063390e525085ddb77a260579fa40649c4772aa21c7e6f931eb94b0522c"
-    },
-    "mpc_h6_alerts": {
-      "source": "results/baseline2_alert_results.csv",
-      "sha256": "a274dfe4ad512ebda97f6487155529f83db80b46cf097162d96d95f319db3d2b"
-    },
-    "mpc_h24_no_alerts": {
-      "source": "results/pomdp_comparison/mpc_h24_no_alerts.csv",
-      "sha256": "2c1ca4b6cee5c80a9daf320ae0f8305951a7ba862b8bf7080f8bc51964df5ead"
-    }
-  }
+  "alignment": "Soft training proxy contingency; no learned state ID sets a purchase cap"
 }

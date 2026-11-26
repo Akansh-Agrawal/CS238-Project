@@ -99,6 +99,8 @@ class MPCPolicy:
                 likelihood = np.full(len(Regime), p.eps / 2)
                 likelihood[reported] = 1 - p.eps
                 probability = float(prior @ likelihood)
+                if probability == 0:
+                    continue
                 posterior = prior * likelihood / probability
                 outcomes.append((probability, posterior))
             return outcomes
