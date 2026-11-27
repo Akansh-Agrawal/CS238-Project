@@ -20,8 +20,8 @@ from pomdp import BeliefPlanner, RegimeModel, evaluate_days
 
 def replay(task):
     (model_name, method, horizon, cost, accuracy, seed, model, train, test,
-     scale, destination) = task
-    params = Params(kappa=cost, eps=1 - accuracy)
+     scale, alert_budget, destination) = task
+    params = Params(k0=alert_budget, kappa=cost, eps=1 - accuracy)
     start = time.perf_counter()
     if model_name == "baseline" and method == "rule":
         policy = RuleBasedPolicy(use_alerts=True).fit(train)
@@ -66,6 +66,10 @@ def main():
     parser.add_argument("--alert-costs", nargs="+", type=float, default=[0, 50, 150])
     parser.add_argument("--accuracies", nargs="+", type=float, default=[0.8, 0.9, 1.0])
     parser.add_argument("--horizons", nargs="+", type=int, default=[6, 24])
+    parser.add_argument(
+        "--alert-budget", type=int, default=3,
+        help="Maximum purchased alerts per 24-hour day (24 is effectively uncapped).",
+    )
     args = parser.parse_args()
     if args.workers < 1:
         parser.error("--workers must be positive")
@@ -75,6 +79,8 @@ def main():
         parser.error("--accuracies must be nonempty values in [0, 1]")
     if not args.horizons or any(horizon < 1 for horizon in args.horizons):
         parser.error("--horizons must be nonempty positive integers")
+    if not 0 <= args.alert_budget <= 24:
+        parser.error("--alert-budget must be an integer between 0 and 24")
     if args.max_days is not None and args.max_days < 1:
         parser.error("--max-days must be positive")
 
@@ -120,7 +126,7 @@ def main():
                 )
                 tasks.append((
                     model_name, method, horizon, cost, accuracy, args.seed,
-                    model, train, test, scale, destination,
+                    model, train, test, scale, args.alert_budget, destination,
                 ))
 
     results = []
@@ -161,6 +167,7 @@ def main():
         alert_accuracies=args.accuracies,
         alert_error="1 - alert_accuracy; wrong reports are uniform over the other two labels",
         horizons=args.horizons,
+        alert_budget=args.alert_budget,
         seed=args.seed,
         grid_resolution=16,
         source_sha256={

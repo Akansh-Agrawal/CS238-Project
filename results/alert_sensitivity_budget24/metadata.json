@@ -1,0 +1,37 @@
+{
+  "train_days": 271,
+  "test_days": 91,
+  "test_start": "2026-08-02",
+  "test_end": "2026-10-31",
+  "training_mean_load": 23319.77644526445,
+  "alert_costs": [
+    0.0,
+    50.0,
+    150.0
+  ],
+  "alert_accuracies": [
+    0.8,
+    0.9,
+    1.0
+  ],
+  "alert_error": "1 - alert_accuracy; wrong reports are uniform over the other two labels",
+  "horizons": [
+    6,
+    24
+  ],
+  "alert_budget": 24,
+  "seed": 0,
+  "grid_resolution": 16,
+  "source_sha256": {
+    "data/caiso_load_2025-11_to_2026-11.csv": "245108c8d3d665ac8514dc5f0fb7fb083e8eaa9747118275d4f17783953937ec",
+    "data/caiso_load_forecast_2025-11_to_2026-11_complete.csv": "9fe000838c70c9af8d9ebcaee26ce9f6f700160fb03ba8e5b69790c5ccfddcf3",
+    "data/caiso_lmp_rt_5min_2025-11_to_2026-11_complete.csv": "606535d7237e7760bad09e208268904a6c2c79093d1eb7a063a1c33f89f9eccb",
+    "model/alert_sensitivity.py": "886686b7f5b1c82c669de192452c7edf50e51f2d4850c1c0e7099dd787ae5ee3",
+    "model/baseline1.py": "638bb6bc4f21c64238bf509d1b13f29032acb7fb1f44c0b8373d08d1bc688d55",
+    "model/baseline2.py": "1e216fcde7c0a10d64cf1bde55d1c5c0a0d904efde370898d34f4c4009a2f535",
+    "model/definitions.py": "6c2af2eaef1fda2e616ddd602407b4590dda73adef3418ca24399ce00fb6e4e6",
+    "model/pomdp.py": "fad5690ddc74508cc50a629adef965a86717dd8b1eae392e1e58633ce9d5a8bc",
+    "model/pbvi.py": "ba0613e9de89fa5c750445d9a21c6bf94fdcf2c30e7761e7f526c67a80b3324b",
+    "model/regime_hmm.py": "2a76ea128c84e8cf853c533870df319f957ebe8faedffe2f50a8aa091f434088"
+  }
+}
