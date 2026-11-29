@@ -236,6 +236,8 @@ class BeliefPlanner(BeliefPolicy):
                         for q in range(1 + allow_alerts))
             for time, transition in model.transitions.items()
         }
+        self._day_costs = None
+        self._day_values = None
 
     def continuation_weights(
         self, beliefs: np.ndarray, transition: np.ndarray, query: int,
@@ -258,23 +260,40 @@ class BeliefPlanner(BeliefPolicy):
                   probabilities[:, :, None] * barycentric)
         return weights
 
+    def _backup(self, values: np.ndarray, costs: np.ndarray, hour: int) -> np.ndarray:
+        weights = self.grid_weights[time_bin(hour)]
+        stage = costs @ self.grid.T
+        continuation = values @ weights[0].T
+        no_alert = stage + continuation[:, self.next_levels, :]
+        if len(values) > 1:
+            continuation = values[:-1] @ weights[1].T
+            with_alert = stage + self.alert_fee + continuation[:, self.next_levels, :]
+            no_alert[1:] = np.minimum(no_alert[1:], with_alert)
+        return no_alert.min(axis=2)
+
+    def _continuation_values(self, costs: np.ndarray, hour: int, k: int) -> np.ndarray:
+        if self.horizon >= 24 and hour == 0 and len(costs) == 24:
+            if not np.array_equal(costs, self._day_costs):
+                budgets = self.params.k0 + 1 if self.allow_alerts else 1
+                values = np.zeros((25, budgets, self.params.n_levels, len(self.grid)))
+                for t in range(23, 0, -1):
+                    values[t] = self._backup(values[t + 1], costs[t], t)
+                self._day_costs, self._day_values = costs.copy(), values
+        if (self._day_costs is not None and len(costs) == 24 - hour
+                and np.array_equal(costs, self._day_costs[hour:])):
+            return self._day_values[hour + 1, :k + 1]
+
+        values = np.zeros((k + 1, self.params.n_levels, len(self.grid)))
+        for offset in range(len(costs) - 1, 0, -1):
+            values = self._backup(values, costs[offset], hour + offset)
+        return values
+
     def plan(
         self, x: int, k: int, hour: int, belief: np.ndarray, costs: np.ndarray,
     ) -> GridPlan:
         costs = self.planning_costs(x, k, hour, belief, costs)
         k = k if self.allow_alerts else 0
-        # Continuation values indexed by alert budget, battery level and belief.
-        values = np.zeros((k + 1, self.params.n_levels, len(self.grid)))
-        for offset in range(len(costs) - 1, 0, -1):
-            weights = self.grid_weights[time_bin(hour + offset)]
-            stage = costs[offset] @ self.grid.T
-            continuation = np.einsum("kxb,gb->kxg", values, weights[0])
-            no_alert = stage + continuation[:, self.next_levels, :]
-            if k:
-                continuation = np.einsum("kxb,gb->kxg", values[:-1], weights[1])
-                with_alert = stage + self.alert_fee + continuation[:, self.next_levels, :]
-                no_alert[1:] = np.minimum(no_alert[1:], with_alert)
-            values = no_alert.min(axis=2)
+        values = self._continuation_values(costs, hour, k)
 
         # The live belief is continuous. Only the continuation is interpolated.
         transition = self.model.transitions[time_bin(hour)]

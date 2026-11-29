@@ -92,10 +92,9 @@ backups, as required for PBVI. The default is a fixed set of 153 uniformly
 spaced beliefs; no adaptive belief expansion is performed. The proposal does
 not specify a particular belief-point selection strategy.
 
-Latent-state HMM fitting is now implemented, with separate cost/alert
-calibration to preserve the original replay task. The proposal also calls for
-both fitted-model simulations and real-day replay; a fitted-model simulation
-study and fully observed reference remain future work.
+The [post-milestone experiment](results/post_milestone/README.md) compares
+policies on fitted-HMM simulations and held-out CAISO replay. The simulation
+includes an oracle that observes the current latent state before acting.
 
 ## Reproducing the results
 

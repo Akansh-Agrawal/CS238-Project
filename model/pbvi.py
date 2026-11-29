@@ -48,6 +48,7 @@ class PBVIPlanner(BeliefPolicy):
             raise ValueError("belief_points must be a nonempty array of probability vectors")
         self.max_budget = params.k0 if allow_alerts else 0
         self._cache: dict[tuple[int, bytes], list[list[np.ndarray]]] = {}
+        self._forecast: np.ndarray | None = None
 
     def _continuation(
         self, points: np.ndarray, vectors: np.ndarray, hour: int, query: int,
@@ -115,5 +116,8 @@ class PBVIPlanner(BeliefPolicy):
         return self.plan(x, k, hour, belief, costs).action
 
     def run_day(self, day, x, rng):
-        self._cache.clear()
+        forecast = day.fcst.to_numpy()
+        if not np.array_equal(forecast, self._forecast):
+            self._cache.clear()
+            self._forecast = forecast.copy()
         return super().run_day(day, x, rng)

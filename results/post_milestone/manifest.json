@@ -1,0 +1,787 @@
+{
+  "training": {
+    "days": 271,
+    "start": "2025-11-03",
+    "end": "2026-08-01"
+  },
+  "replay": {
+    "days": 91,
+    "start": "2026-08-02",
+    "end": "2026-10-31"
+  },
+  "simulation": {
+    "days": 1000,
+    "seed": 238,
+    "high_demand_hours": 76,
+    "forecast_profiles": 264,
+    "forecast_source": "whole training-day forecast profiles, sampled with replacement"
+  },
+  "calibration": {
+    "fit_start": "2025-11-03",
+    "fit_end": "2026-06-07",
+    "validation_start": "2026-06-08",
+    "validation_end": "2026-08-01",
+    "validation_high_demand_hours": 30,
+    "validation_hours": 1320,
+    "log_odds_offset": 3.1227263011756343
+  },
+  "thresholds": {
+    "ramp_hi": 0.1096526656105684,
+    "resid_ramp": 0.01362246774426069,
+    "resid_hi": 0.04807739562123661,
+    "load_hi": 28224.158333333333
+  },
+  "params": {
+    "n_levels": 6,
+    "batt_step_mwh": 0.08,
+    "eta": 0.92,
+    "k0": 3,
+    "kappa": 50.0,
+    "lam": 500.0,
+    "eps": 0.1,
+    "cap_frac": {
+      "0": 1.5,
+      "1": 1.2,
+      "2": 0.9
+    }
+  },
+  "training_mean_load": 23319.77644526445,
+  "grid_resolution": 16,
+  "runtime": {
+    "python": "3.12.12",
+    "numpy": "2.5.4",
+    "pandas": "3.1.0",
+    "scipy": "1.17.1"
+  },
+  "metrics": "Daily cost, energy cost and unserved energy divided by training mean load; alerts are daily counts",
+  "hmm_initialization": 0,
+  "paired_ci": {
+    "draws": 3000,
+    "seed": 238,
+    "replay_block_days": 7,
+    "simulation_block_days": 1,
+    "sampling": "Average seeds within each day, then resample paired days"
+  },
+  "settings": [
+    {
+      "environment": "replay",
+      "method": "rule",
+      "model": "",
+      "budget": 0,
+      "fee": 50,
+      "accuracy": 0.9,
+      "horizon": 0,
+      "policy": "rule",
+      "seeds": [
+        0
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "mpc",
+      "model": "",
+      "budget": 0,
+      "fee": 50,
+      "accuracy": 0.9,
+      "horizon": 6,
+      "policy": "mpc",
+      "seeds": [
+        0
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "hmm",
+      "budget": 0,
+      "fee": 50,
+      "accuracy": 0.9,
+      "horizon": 24,
+      "policy": "hmm_grid",
+      "seeds": [
+        0
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "hmm",
+      "budget": 3,
+      "fee": 0,
+      "accuracy": 0.8,
+      "horizon": 24,
+      "policy": "hmm_grid_k3_fee0_acc0.8",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "hmm",
+      "budget": 3,
+      "fee": 0,
+      "accuracy": 0.9,
+      "horizon": 24,
+      "policy": "hmm_grid_k3_fee0_acc0.9",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "hmm",
+      "budget": 3,
+      "fee": 0,
+      "accuracy": 1.0,
+      "horizon": 24,
+      "policy": "hmm_grid_k3_fee0_acc1",
+      "seeds": [
+        0
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "hmm",
+      "budget": 3,
+      "fee": 50,
+      "accuracy": 0.8,
+      "horizon": 24,
+      "policy": "hmm_grid_k3_fee50_acc0.8",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "hmm",
+      "budget": 3,
+      "fee": 50,
+      "accuracy": 0.9,
+      "horizon": 24,
+      "policy": "hmm_grid_k3_fee50_acc0.9",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "hmm",
+      "budget": 3,
+      "fee": 50,
+      "accuracy": 1.0,
+      "horizon": 24,
+      "policy": "hmm_grid_k3_fee50_acc1",
+      "seeds": [
+        0
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "hmm",
+      "budget": 3,
+      "fee": 150,
+      "accuracy": 0.8,
+      "horizon": 24,
+      "policy": "hmm_grid_k3_fee150_acc0.8",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "hmm",
+      "budget": 3,
+      "fee": 150,
+      "accuracy": 0.9,
+      "horizon": 24,
+      "policy": "hmm_grid_k3_fee150_acc0.9",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "hmm",
+      "budget": 3,
+      "fee": 150,
+      "accuracy": 1.0,
+      "horizon": 24,
+      "policy": "hmm_grid_k3_fee150_acc1",
+      "seeds": [
+        0
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "hmm",
+      "budget": 24,
+      "fee": 0,
+      "accuracy": 0.8,
+      "horizon": 24,
+      "policy": "hmm_grid_k24_fee0_acc0.8",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "hmm",
+      "budget": 24,
+      "fee": 0,
+      "accuracy": 0.9,
+      "horizon": 24,
+      "policy": "hmm_grid_k24_fee0_acc0.9",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "hmm",
+      "budget": 24,
+      "fee": 0,
+      "accuracy": 1.0,
+      "horizon": 24,
+      "policy": "hmm_grid_k24_fee0_acc1",
+      "seeds": [
+        0
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "hmm",
+      "budget": 24,
+      "fee": 50,
+      "accuracy": 0.8,
+      "horizon": 24,
+      "policy": "hmm_grid_k24_fee50_acc0.8",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "hmm",
+      "budget": 24,
+      "fee": 50,
+      "accuracy": 0.9,
+      "horizon": 24,
+      "policy": "hmm_grid_k24_fee50_acc0.9",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "hmm",
+      "budget": 24,
+      "fee": 50,
+      "accuracy": 1.0,
+      "horizon": 24,
+      "policy": "hmm_grid_k24_fee50_acc1",
+      "seeds": [
+        0
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "hmm",
+      "budget": 24,
+      "fee": 150,
+      "accuracy": 0.8,
+      "horizon": 24,
+      "policy": "hmm_grid_k24_fee150_acc0.8",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "hmm",
+      "budget": 24,
+      "fee": 150,
+      "accuracy": 0.9,
+      "horizon": 24,
+      "policy": "hmm_grid_k24_fee150_acc0.9",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "hmm",
+      "budget": 24,
+      "fee": 150,
+      "accuracy": 1.0,
+      "horizon": 24,
+      "policy": "hmm_grid_k24_fee150_acc1",
+      "seeds": [
+        0
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "proxy",
+      "budget": 0,
+      "fee": 50,
+      "accuracy": 0.9,
+      "horizon": 24,
+      "policy": "proxy_grid",
+      "seeds": [
+        0
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "proxy",
+      "budget": 3,
+      "fee": 0,
+      "accuracy": 0.8,
+      "horizon": 24,
+      "policy": "proxy_grid_k3_fee0_acc0.8",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "proxy",
+      "budget": 3,
+      "fee": 0,
+      "accuracy": 0.9,
+      "horizon": 24,
+      "policy": "proxy_grid_k3_fee0_acc0.9",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "proxy",
+      "budget": 3,
+      "fee": 0,
+      "accuracy": 1.0,
+      "horizon": 24,
+      "policy": "proxy_grid_k3_fee0_acc1",
+      "seeds": [
+        0
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "proxy",
+      "budget": 3,
+      "fee": 50,
+      "accuracy": 0.8,
+      "horizon": 24,
+      "policy": "proxy_grid_k3_fee50_acc0.8",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "proxy",
+      "budget": 3,
+      "fee": 50,
+      "accuracy": 0.9,
+      "horizon": 24,
+      "policy": "proxy_grid_k3_fee50_acc0.9",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "proxy",
+      "budget": 3,
+      "fee": 50,
+      "accuracy": 1.0,
+      "horizon": 24,
+      "policy": "proxy_grid_k3_fee50_acc1",
+      "seeds": [
+        0
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "proxy",
+      "budget": 3,
+      "fee": 150,
+      "accuracy": 0.8,
+      "horizon": 24,
+      "policy": "proxy_grid_k3_fee150_acc0.8",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "proxy",
+      "budget": 3,
+      "fee": 150,
+      "accuracy": 0.9,
+      "horizon": 24,
+      "policy": "proxy_grid_k3_fee150_acc0.9",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "proxy",
+      "budget": 3,
+      "fee": 150,
+      "accuracy": 1.0,
+      "horizon": 24,
+      "policy": "proxy_grid_k3_fee150_acc1",
+      "seeds": [
+        0
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "proxy",
+      "budget": 24,
+      "fee": 0,
+      "accuracy": 0.8,
+      "horizon": 24,
+      "policy": "proxy_grid_k24_fee0_acc0.8",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "proxy",
+      "budget": 24,
+      "fee": 0,
+      "accuracy": 0.9,
+      "horizon": 24,
+      "policy": "proxy_grid_k24_fee0_acc0.9",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "proxy",
+      "budget": 24,
+      "fee": 0,
+      "accuracy": 1.0,
+      "horizon": 24,
+      "policy": "proxy_grid_k24_fee0_acc1",
+      "seeds": [
+        0
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "proxy",
+      "budget": 24,
+      "fee": 50,
+      "accuracy": 0.8,
+      "horizon": 24,
+      "policy": "proxy_grid_k24_fee50_acc0.8",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "proxy",
+      "budget": 24,
+      "fee": 50,
+      "accuracy": 0.9,
+      "horizon": 24,
+      "policy": "proxy_grid_k24_fee50_acc0.9",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "proxy",
+      "budget": 24,
+      "fee": 50,
+      "accuracy": 1.0,
+      "horizon": 24,
+      "policy": "proxy_grid_k24_fee50_acc1",
+      "seeds": [
+        0
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "proxy",
+      "budget": 24,
+      "fee": 150,
+      "accuracy": 0.8,
+      "horizon": 24,
+      "policy": "proxy_grid_k24_fee150_acc0.8",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "proxy",
+      "budget": 24,
+      "fee": 150,
+      "accuracy": 0.9,
+      "horizon": 24,
+      "policy": "proxy_grid_k24_fee150_acc0.9",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "grid",
+      "model": "proxy",
+      "budget": 24,
+      "fee": 150,
+      "accuracy": 1.0,
+      "horizon": 24,
+      "policy": "proxy_grid_k24_fee150_acc1",
+      "seeds": [
+        0
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "pbvi",
+      "model": "hmm",
+      "budget": 0,
+      "fee": 50,
+      "accuracy": 0.9,
+      "horizon": 24,
+      "policy": "hmm_pbvi",
+      "seeds": [
+        0
+      ]
+    },
+    {
+      "environment": "replay",
+      "method": "pbvi",
+      "model": "hmm",
+      "budget": 3,
+      "fee": 50,
+      "accuracy": 0.9,
+      "horizon": 24,
+      "policy": "hmm_pbvi_k3_fee50_acc0.9",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "simulation",
+      "method": "rule",
+      "model": "",
+      "budget": 0,
+      "fee": 50,
+      "accuracy": 0.9,
+      "horizon": 0,
+      "policy": "rule",
+      "seeds": [
+        0
+      ]
+    },
+    {
+      "environment": "simulation",
+      "method": "mpc",
+      "model": "",
+      "budget": 0,
+      "fee": 50,
+      "accuracy": 0.9,
+      "horizon": 6,
+      "policy": "mpc",
+      "seeds": [
+        0
+      ]
+    },
+    {
+      "environment": "simulation",
+      "method": "oracle",
+      "model": "",
+      "budget": 0,
+      "fee": 50,
+      "accuracy": 0.9,
+      "horizon": 24,
+      "policy": "oracle",
+      "seeds": [
+        0
+      ]
+    },
+    {
+      "environment": "simulation",
+      "method": "grid",
+      "model": "hmm",
+      "budget": 0,
+      "fee": 50,
+      "accuracy": 0.9,
+      "horizon": 24,
+      "policy": "hmm_grid",
+      "seeds": [
+        0
+      ]
+    },
+    {
+      "environment": "simulation",
+      "method": "grid",
+      "model": "hmm",
+      "budget": 3,
+      "fee": 50,
+      "accuracy": 0.9,
+      "horizon": 24,
+      "policy": "hmm_grid_k3_fee50_acc0.9",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "environment": "simulation",
+      "method": "grid",
+      "model": "hmm",
+      "budget": 3,
+      "fee": 0,
+      "accuracy": 1,
+      "horizon": 24,
+      "policy": "hmm_grid_k3_fee0_acc1",
+      "seeds": [
+        0
+      ]
+    },
+    {
+      "environment": "simulation",
+      "method": "pbvi",
+      "model": "hmm",
+      "budget": 0,
+      "fee": 50,
+      "accuracy": 0.9,
+      "horizon": 24,
+      "policy": "hmm_pbvi",
+      "seeds": [
+        0
+      ]
+    },
+    {
+      "environment": "simulation",
+      "method": "pbvi",
+      "model": "hmm",
+      "budget": 3,
+      "fee": 50,
+      "accuracy": 0.9,
+      "horizon": 24,
+      "policy": "hmm_pbvi_k3_fee50_acc0.9",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    }
+  ],
+  "source_sha256": {
+    "data/caiso_load_2025-11_to_2026-11.csv": "245108c8d3d665ac8514dc5f0fb7fb083e8eaa9747118275d4f17783953937ec",
+    "data/caiso_load_forecast_2025-11_to_2026-11_complete.csv": "9fe000838c70c9af8d9ebcaee26ce9f6f700160fb03ba8e5b69790c5ccfddcf3",
+    "data/caiso_lmp_rt_5min_2025-11_to_2026-11_complete.csv": "606535d7237e7760bad09e208268904a6c2c79093d1eb7a063a1c33f89f9eccb",
+    "model/alert_sensitivity.py": "c807fe425bb27271d6e796a7d5ee733cd0a5a59755c5e68a43b88ce9ffe72aea",
+    "model/baseline1.py": "638bb6bc4f21c64238bf509d1b13f29032acb7fb1f44c0b8373d08d1bc688d55",
+    "model/baseline2.py": "1e216fcde7c0a10d64cf1bde55d1c5c0a0d904efde370898d34f4c4009a2f535",
+    "model/compare_hmm.py": "2715a0d25d38e98752bb63fab477d328a8d3a9a4c9a595106ad8522c4713e675",
+    "model/definitions.py": "6c2af2eaef1fda2e616ddd602407b4590dda73adef3418ca24399ce00fb6e4e6",
+    "model/fitted_simulator.py": "b0c2699617dad5f6512b8b29d2db3710be4e38af3ec157fb0c04f05c7772e8bc",
+    "model/pbvi.py": "44199536fdae0b2946c405f47fe12fe72525b77e4a237cc767c84c76cff47c8a",
+    "model/pomdp.py": "08f148a9df60908938b0a8512a86db80848a40a86d431d40665271f9aa6e7a53",
+    "model/post_milestone.py": "e0a1e0fbfa6470584ffc0e041f8583481567861bdbd89f38c35364d1f32bbcf3",
+    "model/regime_hmm.py": "12cccda903909e87128ef43608d00b4d143d6be16f572d19ddc20644c24515dc",
+    "model/sarsop.py": "435f946f2f225398ef0c4dfe3c3990d8f20611a6e624d157ba0c24a1c321c0d1"
+  }
+}
