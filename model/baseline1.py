@@ -142,7 +142,7 @@ class RuleBasedPolicy:
 # Replay evaluator
 # ----------------------------------------------------------------------------
 def run_day(day: pd.DataFrame, pol: RuleBasedPolicy, p: Params,
-            load_scale: float, rng: np.random.Generator, x0: int):
+            load_scale: float, rng: np.random.Generator, x0: int, *, trace=None):
     pol.reset_day()
     x, k = x0, p.k0
     tot = dict(cost=0.0, energy_cost=0.0, unserved=0.0, alerts=0)
@@ -157,6 +157,9 @@ def run_day(day: pd.DataFrame, pol: RuleBasedPolicy, p: Params,
         tot["energy_cost"] += row["price"] * info["m"] * load_scale
         tot["unserved"] += info["U"] * load_scale
         tot["alerts"] += a.q
+        if trace is not None:
+            trace.append(dict(hour=tau, level=x, next_level=info["x_next"],
+                              action=a.u.name, alert=a.q, unserved=info["U"]))
         x, k = info["x_next"], info["k_next"]
         # emit o_t, used at t+1
         y = None

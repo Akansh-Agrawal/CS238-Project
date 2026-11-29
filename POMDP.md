@@ -114,3 +114,16 @@ data files.
 PYTHONDONTWRITEBYTECODE=1 python model/compare_hmm.py
 PYTHONDONTWRITEBYTECODE=1 python results/hmm_comparison/summarize.py
 ```
+
+## Matched information and online planning experiments
+
+The [final experiments](results/final_experiments/README.md) add the prior-only
+control, the delayed latent-alert ablation, and finite-depth POMCP and DESPOT.
+The benchmark runs on held-out CAISO replay, fitted-HMM simulation, and a
+stress-shifted simulator. The online planners also support standalone replay.
+
+```sh
+python model/pomdp.py --solver pomcp --horizon 24 --allow-alerts --max-days 1
+python model/pomdp.py --solver despot --horizon 24 --allow-alerts --max-days 1
+python model/pomdp.py --solver prior --horizon 24 --max-days 1
+```

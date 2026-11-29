@@ -1,8 +1,8 @@
-"""Grid and PBVI POMDP planners for CAISO storage hedging and alert purchases.
+"""POMDP planners for CAISO storage hedging and alert purchases.
 
 Fit a three-state HMM to training observations (or use the proxy-model ablation).
 Plan on the belief simplex and replay with actual load and real-time prices.
-Select the solver with --solver grid (default) or --solver pbvi.
+Select grid (default), PBVI, POMCP, DESPOT, or the prior-only control.
 The day-ahead load forecast is known when planning. An hour's observations
 arrive after acting and describe that hour's regime, before its transition.
 """
@@ -189,7 +189,10 @@ class BeliefPolicy:
                     "tui,i->tu", sample_costs, self.model.sample_weights[regime])
         return costs[:, self.effective_actions, :]
 
-    def run_day(self, day: pd.DataFrame, x: int, rng: np.random.Generator) -> dict[str, float]:
+    def alert_truth(self, row) -> int:
+        return int(row.z)
+
+    def run_day(self, day: pd.DataFrame, x: int, rng: np.random.Generator, *, trace=None) -> dict[str, float]:
         p, scale = self.params, self.load_scale
         k, belief = p.k0, self.model.initial_belief
         costs = self.stage_costs(day["fcst"].to_numpy() / scale)
@@ -206,12 +209,15 @@ class BeliefPolicy:
             totals["energy_cost"] += row.price * info["m"] * scale
             totals["unserved"] += info["U"] * scale
             totals["alerts"] += action.q
+            if trace is not None:
+                trace.append(dict(hour=row.hour, level=x, next_level=info["x_next"],
+                                  action=action.u.name, alert=action.q, unserved=info["U"], belief=belief.copy()))
             x, k = info["x_next"], info["k_next"]
             reported = None
             if action.q:
-                reported = int(regime)
+                reported = self.alert_truth(row)
                 if alert_errors[t]:
-                    alternatives = [z for z in Regime if z != regime]
+                    alternatives = [z for z in Regime if z != reported]
                     reported = int(alternatives[incorrect_reports[t]])
             belief = self.update(belief, row.hour, Obs(row.resid, row.price, reported))
         return totals
@@ -340,7 +346,7 @@ def main() -> None:
                         default=data / "caiso_lmp_rt_5min_2025-11_to_2026-11_complete.csv")
     parser.add_argument("--price-location", choices=["average", *PRICE_LOCATIONS], default="average")
     parser.add_argument("--train-frac", type=float, default=0.75)
-    parser.add_argument("--solver", choices=["grid", "pbvi"], default="grid")
+    parser.add_argument("--solver", choices=["grid", "pbvi", "prior", "pomcp", "despot"], default="grid")
     parser.add_argument("--regime-model", choices=["hmm", "proxy"], default="hmm")
     parser.add_argument("--hmm-restarts", type=int, default=5)
     parser.add_argument("--hmm-max-iter", type=int, default=150)
@@ -351,6 +357,11 @@ def main() -> None:
     parser.add_argument("--alert-cost", type=float, default=Params.kappa)
     parser.add_argument("--alert-error", type=float, default=Params.eps)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--planner-seed", type=int, default=0, help="Random seed for online search")
+    parser.add_argument("--search-depth", type=int, default=4, help="POMCP/DESPOT search depth before rollout")
+    parser.add_argument("--trajectories", type=int, default=128, help="POMCP simulations per decision")
+    parser.add_argument("--scenarios", type=int, default=48, help="DESPOT scenarios per decision")
+    parser.add_argument("--expansions", type=int, default=12, help="DESPOT tree expansion cap per decision")
     parser.add_argument("--max-days", type=int, help="Limit held-out replay days for a smoke run")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
@@ -377,18 +388,27 @@ def main() -> None:
             save_model(model, args.hmm_model_out, diagnostics)
     if args.solver == "pbvi":
         from pbvi import PBVIPlanner
-        planner_class = PBVIPlanner
+        planner = PBVIPlanner(model, params, scale, args.horizon, args.grid_resolution, args.allow_alerts)
+    elif args.solver == "prior":
+        from information_ablation import PriorPlanner
+        planner = PriorPlanner(model, params, scale, args.horizon)
+    elif args.solver in ("pomcp", "despot"):
+        from online_planning import DESPOTPlanner, POMCPPlanner
+        planner_class, search_options = (
+            (POMCPPlanner, {"trajectories": args.trajectories}) if args.solver == "pomcp"
+            else (DESPOTPlanner, {"scenarios": args.scenarios, "expansions": args.expansions})
+        )
+        planner = planner_class(model, params, scale, args.horizon, args.allow_alerts,
+                                depth=args.search_depth, seed=[args.planner_seed, 517], **search_options)
     else:
-        planner_class = BeliefPlanner
-    planner = planner_class(model, params, scale, args.horizon, args.grid_resolution,
-                            args.allow_alerts)
+        planner = BeliefPlanner(model, params, scale, args.horizon, args.grid_resolution, args.allow_alerts)
     if args.max_days is not None:
         if args.max_days < 1:
             parser.error("--max-days must be positive")
         dates = sorted(set(test.index.date))[:args.max_days]
         test = test[np.isin(test.index.date, dates)]
     print(f"train days={len(set(train.index.date))}, test days={len(set(test.index.date))}, "
-          f"horizon={args.horizon}, alerts={args.allow_alerts}")
+          f"horizon={args.horizon}, alerts={planner.allow_alerts}")
     result = evaluate_days(test, planner.run_day, params, scale, args.seed)
     summarize(f"{args.solver.upper()} {args.regime_model.upper()} POMDP TEST (H={args.horizon})", result)
     if args.out is not None:
