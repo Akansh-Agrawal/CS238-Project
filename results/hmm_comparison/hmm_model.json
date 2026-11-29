@@ -419,7 +419,7 @@
       {
         "seed": 3,
         "validation_log_likelihood_per_hour": -2.2277676384638077,
-        "initialization_validation_log_likelihood_per_hour": -2.8708839193250495,
+        "initialization_validation_log_likelihood_per_hour": -2.870883919325049,
         "iterations": 46,
         "converged": true
       },

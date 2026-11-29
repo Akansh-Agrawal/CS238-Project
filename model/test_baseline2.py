@@ -1,4 +1,6 @@
+import math
 import unittest
+import warnings
 
 from baseline2 import ForecastStep, MPCPolicy
 from definitions import Batt, Params, Regime, State
@@ -29,6 +31,15 @@ class MPCPolicyTest(unittest.TestCase):
         policy = MPCPolicy(horizon=6, allow_alerts=True)
         plan = policy.plan(State(3, Regime.NORMAL, 12, 1), forecast())
         self.assertLessEqual(sum(action.q for action in plan.actions), 1)
+
+    def test_perfect_alert_accuracy_skips_impossible_reports(self):
+        policy = MPCPolicy(
+            horizon=2, allow_alerts=True, params=Params(eps=0.0, kappa=0.0)
+        )
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", RuntimeWarning)
+            plan = policy.plan(State(3, Regime.NORMAL, 12, 3), forecast())
+        self.assertTrue(math.isfinite(plan.objective))
 
     def test_high_price_forecast_prefers_preserving_energy_until_needed(self):
         policy = MPCPolicy(horizon=2, params=Params(lam=500.0))
