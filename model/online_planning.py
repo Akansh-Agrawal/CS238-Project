@@ -39,6 +39,11 @@ class OnlinePlanner(BeliefPolicy):
                                for period, matrix in model.transitions.items()}
         self.passive_cdf = model.emissions.cumsum(axis=-1)[:, :-1]
         joint = self.likelihoods[1].reshape(*model.emissions.shape, -1)
+        pooled = model.emissions.sum(axis=0)[:, None]
+        report_given_bin = np.divide(joint.sum(axis=0), pooled, out=np.zeros_like(joint[0]), where=pooled > 0)
+        self.informative_alerts = not np.allclose(
+            joint, model.emissions[:, :, None] * report_given_bin, rtol=0., atol=1e-12,
+        )
         conditional = np.divide(joint, model.emissions[:, :, None], out=np.zeros_like(joint),
                                 where=model.emissions[:, :, None] > 0)
         self.report_cdf = conditional.cumsum(axis=-1)[:, :, :-1]
@@ -49,7 +54,7 @@ class OnlinePlanner(BeliefPolicy):
     def _actions(self, x, k, t, depth):
         dispatches = self.dispatches[x]
         # At the search frontier the fixed continuation cannot use an alert.
-        if k and t + 1 < depth:
+        if k and self.informative_alerts and t + 1 < depth:
             return dispatches + [N_ACTIONS + ui for ui in dispatches]
         return dispatches
 

@@ -116,6 +116,8 @@ class GridPlan:
 class BeliefPolicy:
     """Shared fitted model, observation timing, costs and replay for belief solvers."""
 
+    supports_charge_curtailment = False
+
     def __init__(
         self, model: RegimeModel, params: Params, load_scale: float,
         horizon: int = 6, grid_resolution: int = 16, allow_alerts: bool = False,
@@ -124,6 +126,8 @@ class BeliefPolicy:
             raise ValueError("horizon, grid resolution and load scale must be positive")
         if not 0 <= params.eps <= 1 or params.kappa < 0:
             raise ValueError("alert error must be in [0, 1] and alert cost nonnegative")
+        if params.load_first and not self.supports_charge_curtailment:
+            raise ValueError("load-first planning requires a charge-outcome model")
         self.model, self.params, self.load_scale = model, params, load_scale
         self.horizon, self.allow_alerts = horizon, allow_alerts
         self.alert_fee = params.kappa / load_scale
@@ -179,6 +183,8 @@ class BeliefPolicy:
             loads = forecasts[:, None, None] * (1 + residuals)
             need = np.maximum(0.0, loads + deltas[:, None])
             caps = p.cap_frac[regime] if sample_caps is None else sample_caps
+            if np.any(caps * loads < deltas[1]):
+                raise ValueError("a purchase cap can curtail charging, which requires a charge-outcome model")
             purchased = np.minimum(need, caps * loads)
             unserved = need - purchased
             sample_costs = prices * purchased + p.lam * unserved
@@ -192,10 +198,17 @@ class BeliefPolicy:
     def alert_truth(self, row) -> int:
         return int(row.z)
 
-    def run_day(self, day: pd.DataFrame, x: int, rng: np.random.Generator, *, trace=None) -> dict[str, float]:
+    def passive_report(self, row):
+        return None
+
+    def observe_dispatch(self, belief, row, level, action, next_level, report):
+        return self.update(belief, row.hour, Obs(row.resid, row.price, report))
+
+    def run_day(self, day: pd.DataFrame, x: int, rng: np.random.Generator, *, trace=None, costs=None) -> dict[str, float]:
         p, scale = self.params, self.load_scale
         k, belief = p.k0, self.model.initial_belief
-        costs = self.stage_costs(day["fcst"].to_numpy() / scale)
+        if costs is None:
+            costs = self.stage_costs(day["fcst"].to_numpy() / scale)
         # Give each replay hour the same potential alert across policy variants.
         alert_errors = rng.random(len(day)) < p.eps
         incorrect_reports = rng.integers(len(Regime) - 1, size=len(day))
@@ -212,14 +225,14 @@ class BeliefPolicy:
             if trace is not None:
                 trace.append(dict(hour=row.hour, level=x, next_level=info["x_next"],
                                   action=action.u.name, alert=action.q, unserved=info["U"], belief=belief.copy()))
-            x, k = info["x_next"], info["k_next"]
-            reported = None
+            reported = self.passive_report(row)
             if action.q:
                 reported = self.alert_truth(row)
                 if alert_errors[t]:
                     alternatives = [z for z in Regime if z != reported]
                     reported = int(alternatives[incorrect_reports[t]])
-            belief = self.update(belief, row.hour, Obs(row.resid, row.price, reported))
+            belief = self.observe_dispatch(belief, row, x, action, info["x_next"], reported)
+            x, k = info["x_next"], info["k_next"]
         return totals
 
 
@@ -248,9 +261,10 @@ class BeliefPlanner(BeliefPolicy):
     def continuation_weights(
         self, beliefs: np.ndarray, transition: np.ndarray, query: int,
     ) -> np.ndarray:
-        probabilities, predicted = observation_branches(
-            beliefs, self.likelihoods[query], transition,
-        )
+        return self.likelihood_weights(beliefs, transition, self.likelihoods[query])
+
+    def likelihood_weights(self, beliefs, transition, likelihoods):
+        probabilities, predicted = observation_branches(beliefs, likelihoods, transition)
         points = predicted[:, :, :2]
         cells = self.triangles.find_simplex(points, tol=1e-10)
         if (cells < 0).any():

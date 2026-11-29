@@ -1,0 +1,11 @@
+environment,policy,reference,metric,days,difference,lower_95,upper_95
+november_holdout,forecast_grid,rule,cost,26,-1.8728961096454668,-3.8081253894526013,0.19992846445403448
+november_holdout,forecast_grid,rule,energy_cost,26,-1.8728961096454668,-3.8081253894526013,0.19992846445403448
+november_holdout,forecast_grid,rule,unserved,26,0.0,0.0,0.0
+november_holdout,forecast_grid,rule,alerts,26,0.0,0.0,0.0
+november_holdout,forecast_grid,rule,refill,26,0.0,0.0,0.0
+original_replay,forecast_grid,rule,cost,91,1.4885373989552815,-0.5106611841423842,3.826817255993578
+original_replay,forecast_grid,rule,energy_cost,91,2.701724212142082,0.41905516895495015,5.302929571109738
+original_replay,forecast_grid,rule,unserved,91,-0.0024263736263736204,-0.005661538461538444,0.0
+original_replay,forecast_grid,rule,alerts,91,0.0,0.0,0.0
+original_replay,forecast_grid,rule,refill,91,0.0,0.0,0.0

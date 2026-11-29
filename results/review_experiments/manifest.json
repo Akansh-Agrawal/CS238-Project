@@ -1,0 +1,402 @@
+{
+  "training": {
+    "start": "2025-11-03",
+    "end": "2026-08-01",
+    "days": 271,
+    "thresholds": {
+      "ramp_hi": 0.1096526656105684,
+      "resid_ramp": 0.01362246774426069,
+      "resid_hi": 0.04807739562123661,
+      "load_hi": 28224.158333333333
+    },
+    "load_scale": 23319.77644526445,
+    "mean_midnight_price": 34.1324146699467
+  },
+  "environments": {
+    "original_replay": {
+      "start": "2026-08-02",
+      "end": "2026-10-31",
+      "days": 91,
+      "high_hours": 32,
+      "longest_high_run": 16
+    },
+    "november_holdout": {
+      "start": "2026-11-03",
+      "end": "2026-11-28",
+      "days": 26,
+      "high_hours": 0,
+      "longest_high_run": 0
+    },
+    "training_stress": {
+      "start": "2026-07-03",
+      "end": "2026-07-22",
+      "days": 6,
+      "high_hours": 20,
+      "longest_high_run": 6
+    }
+  },
+  "matched_search": {
+    "trajectories": 256,
+    "calibration": [
+      {
+        "policy": "despot_96",
+        "samples": 96,
+        "median_cpu_ms_per_decision": 1.4120624999999998
+      },
+      {
+        "policy": "pomcp_matched",
+        "samples": 128,
+        "median_cpu_ms_per_decision": 0.7503124999999999
+      },
+      {
+        "policy": "pomcp_matched",
+        "samples": 160,
+        "median_cpu_ms_per_decision": 0.9223333333333332
+      },
+      {
+        "policy": "pomcp_matched",
+        "samples": 192,
+        "median_cpu_ms_per_decision": 1.0949791666666666
+      },
+      {
+        "policy": "pomcp_matched",
+        "samples": 224,
+        "median_cpu_ms_per_decision": 1.29375
+      },
+      {
+        "policy": "pomcp_matched",
+        "samples": 256,
+        "median_cpu_ms_per_decision": 1.4532708333333333
+      }
+    ],
+    "calibration_dates": [
+      "2025-11-03",
+      "2025-11-27",
+      "2025-12-22",
+      "2026-01-15",
+      "2026-02-09",
+      "2026-03-05",
+      "2026-03-31",
+      "2026-04-24",
+      "2026-05-19",
+      "2026-06-12",
+      "2026-07-07",
+      "2026-08-01"
+    ],
+    "despot": {
+      "scenarios": 96,
+      "expansions": 32
+    }
+  },
+  "replay_bootstrap": {
+    "seed": 238,
+    "draws": 3000,
+    "block_days": 7
+  },
+  "cases": {
+    "rule": {
+      "method": "rule",
+      "load_first": false,
+      "refill": false,
+      "forecast_aware": false,
+      "seeds": [
+        0
+      ]
+    },
+    "rule_load_first": {
+      "method": "rule",
+      "load_first": true,
+      "refill": false,
+      "forecast_aware": false,
+      "seeds": [
+        0
+      ]
+    },
+    "rule_refill": {
+      "method": "rule",
+      "load_first": false,
+      "refill": true,
+      "forecast_aware": false,
+      "seeds": [
+        0
+      ]
+    },
+    "rule_both": {
+      "method": "rule",
+      "load_first": true,
+      "refill": true,
+      "forecast_aware": false,
+      "seeds": [
+        0
+      ]
+    },
+    "coherent_grid": {
+      "method": "forecast_grid",
+      "load_first": false,
+      "refill": false,
+      "forecast_aware": false,
+      "seeds": [
+        0
+      ]
+    },
+    "forecast_grid": {
+      "method": "forecast_grid",
+      "load_first": false,
+      "refill": false,
+      "forecast_aware": true,
+      "seeds": [
+        0
+      ]
+    },
+    "coherent_load_first": {
+      "method": "forecast_grid",
+      "load_first": true,
+      "refill": false,
+      "forecast_aware": false,
+      "seeds": [
+        0
+      ]
+    },
+    "forecast_load_first": {
+      "method": "forecast_grid",
+      "load_first": true,
+      "refill": false,
+      "forecast_aware": true,
+      "seeds": [
+        0
+      ]
+    },
+    "forecast_refill": {
+      "method": "forecast_grid",
+      "load_first": false,
+      "refill": true,
+      "forecast_aware": true,
+      "seeds": [
+        0
+      ]
+    },
+    "forecast_both": {
+      "method": "forecast_grid",
+      "load_first": true,
+      "refill": true,
+      "forecast_aware": true,
+      "seeds": [
+        0
+      ]
+    },
+    "mpc24": {
+      "method": "archived_spec",
+      "load_first": false,
+      "refill": false,
+      "forecast_aware": false,
+      "seeds": [
+        0
+      ]
+    },
+    "prior": {
+      "method": "archived_spec",
+      "load_first": false,
+      "refill": false,
+      "forecast_aware": false,
+      "seeds": [
+        0
+      ]
+    },
+    "grid_passive": {
+      "method": "archived_spec",
+      "load_first": false,
+      "refill": false,
+      "forecast_aware": false,
+      "seeds": [
+        0
+      ]
+    },
+    "grid_paid": {
+      "method": "archived_spec",
+      "load_first": false,
+      "refill": false,
+      "forecast_aware": false,
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    "proxy_passive": {
+      "method": "archived_spec",
+      "load_first": false,
+      "refill": false,
+      "forecast_aware": false,
+      "seeds": [
+        0
+      ]
+    },
+    "proxy_paid": {
+      "method": "archived_spec",
+      "load_first": false,
+      "refill": false,
+      "forecast_aware": false,
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    "proxy_free": {
+      "method": "decode",
+      "load_first": false,
+      "refill": false,
+      "forecast_aware": false,
+      "seeds": [
+        0
+      ]
+    },
+    "hmm_free": {
+      "method": "decode",
+      "load_first": false,
+      "refill": false,
+      "forecast_aware": false,
+      "seeds": [
+        0
+      ]
+    },
+    "pbvi_paid": {
+      "method": "archived_spec",
+      "load_first": false,
+      "refill": false,
+      "forecast_aware": false,
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    "mpc6_passive": {
+      "method": "mpc6",
+      "load_first": false,
+      "refill": false,
+      "forecast_aware": false,
+      "seeds": [
+        0
+      ]
+    },
+    "mpc6_paid": {
+      "method": "mpc6",
+      "load_first": false,
+      "refill": false,
+      "forecast_aware": false,
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    "pomcp_matched": {
+      "method": "online",
+      "load_first": false,
+      "refill": false,
+      "forecast_aware": false,
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    "pomcp_512": {
+      "method": "archived_spec",
+      "load_first": false,
+      "refill": false,
+      "forecast_aware": false,
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    "pomcp_512_no_alerts": {
+      "method": "archived_spec",
+      "load_first": false,
+      "refill": false,
+      "forecast_aware": false,
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    "despot_96": {
+      "method": "archived_spec",
+      "load_first": false,
+      "refill": false,
+      "forecast_aware": false,
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    "despot_96_no_alerts": {
+      "method": "archived_spec",
+      "load_first": false,
+      "refill": false,
+      "forecast_aware": false,
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    "pomcp_null": {
+      "method": "online",
+      "load_first": false,
+      "refill": false,
+      "forecast_aware": false,
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    "despot_null": {
+      "method": "online",
+      "load_first": false,
+      "refill": false,
+      "forecast_aware": false,
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    }
+  },
+  "runtime": {
+    "numpy": "2.5.4",
+    "pandas": "3.1.0",
+    "scipy": "1.17.1"
+  },
+  "hashes": {
+    "data/caiso_load_2025-11_to_2026-11.csv": "245108c8d3d665ac8514dc5f0fb7fb083e8eaa9747118275d4f17783953937ec",
+    "data/caiso_load_forecast_2025-11_to_2026-11_complete.csv": "9fe000838c70c9af8d9ebcaee26ce9f6f700160fb03ba8e5b69790c5ccfddcf3",
+    "data/caiso_lmp_rt_5min_2025-11_to_2026-11_complete.csv": "606535d7237e7760bad09e208268904a6c2c79093d1eb7a063a1c33f89f9eccb",
+    "data/holdout_nov2026/load.csv": "fd68d2434544d0d24b99554e9f282182f635324e20de3ec8847710fdaddd7361",
+    "data/holdout_nov2026/forecast.csv": "c2d8848b2ce58c52d46cf51bf54290995b5708fed8e652f856fb326e9e1b5162",
+    "data/holdout_nov2026/lmp.csv": "c0e296e29e4e65e21d2a9be09672ca0bb134f20201fb9eb8020026a459fa10e6",
+    "model/alert_sensitivity.py": "c807fe425bb27271d6e796a7d5ee733cd0a5a59755c5e68a43b88ce9ffe72aea",
+    "model/baseline1.py": "cb35db7c8a57babeec716d4578534dd24c8ec3996bd1a6d4de616d72ac05045d",
+    "model/baseline2.py": "332c532b4a5da20281d4fdc0d9a445d88b5b37dfdf4eb37aa278096fc86cc242",
+    "model/compare_hmm.py": "2715a0d25d38e98752bb63fab477d328a8d3a9a4c9a595106ad8522c4713e675",
+    "model/definitions.py": "1ee008f0f2541583629b8e63a60983f377377a36cfc0acbd92076a5d444ca5e8",
+    "model/final_experiments.py": "2c7eb7fafe5c54aa7f5e78f6d49238bbec31d15088ef34cbb53378e7d0b2f09f",
+    "model/fitted_simulator.py": "b0c2699617dad5f6512b8b29d2db3710be4e38af3ec157fb0c04f05c7772e8bc",
+    "model/forecast_storage.py": "d287eca1054b4c90f015f28f10f7875fc32a48259c464db4a1eb1e39f77667c2",
+    "model/information_ablation.py": "fe38c28456c2ff0dcb7add5918c56adf2a68fb4589bbcfebc59531195a63ae83",
+    "model/online_planning.py": "a9d31ebf1eb429b81379551f4caa9f024fa089e08a894d68f1e30239e197359f",
+    "model/pbvi.py": "a347ab0c0e5ad59fdb29e56b17a08ea123391f8aa01f4f096552a249cd9ce701",
+    "model/pomdp.py": "5b89c894665e4528482a9dd4aac7036e0de71a197ba9b7d71674e080e25a6faf",
+    "model/post_milestone.py": "e0a1e0fbfa6470584ffc0e041f8583481567861bdbd89f38c35364d1f32bbcf3",
+    "model/regime_hmm.py": "12cccda903909e87128ef43608d00b4d143d6be16f572d19ddc20644c24515dc",
+    "model/review_experiments.py": "d07ac603d930050baecec0cf02be588061d63f8b36647ceaf18af6938767ae84",
+    "model/sarsop.py": "435f946f2f225398ef0c4dfe3c3990d8f20611a6e624d157ba0c24a1c321c0d1",
+    "scripts/fetch_caiso_holdout.py": "08d816a338e9f07dd45751065a3d2878ebd4270f05a31169f9d8724896cde721"
+  }
+}

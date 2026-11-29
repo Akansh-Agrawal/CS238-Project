@@ -53,3 +53,24 @@ class DelayedLatentPlanner(BeliefPlanner):
 
     def alert_truth(self, row):
         return int(row.latent)
+
+
+class ReconstructedProxyPlanner(BeliefPlanner):
+    """Replay control that decodes the proxy from the free post-dispatch feed."""
+
+    def __init__(self, model, params, scale, thresholds, horizon=24):
+        self.thresholds = thresholds
+        super().__init__(model, replace(params, eps=0., k0=0), scale, horizon, allow_alerts=False)
+
+    def continuation_weights(self, beliefs, transition, query):
+        # Planning assumes every future raw observation supplies the proxy.
+        return super().continuation_weights(beliefs, transition, 1)
+
+    def passive_report(self, row):
+        thresholds = self.thresholds
+        load = row.fcst * (1 + row.resid)
+        if load > thresholds.load_hi and row.resid > thresholds.resid_hi:
+            return int(Regime.HIGH_DEMAND)
+        if row.ramp > thresholds.ramp_hi or row.resid > thresholds.resid_ramp:
+            return int(Regime.RAMP)
+        return int(Regime.NORMAL)

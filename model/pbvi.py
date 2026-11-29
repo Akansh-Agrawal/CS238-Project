@@ -115,9 +115,9 @@ class PBVIPlanner(BeliefPolicy):
             costs: np.ndarray) -> Action:
         return self.plan(x, k, hour, belief, costs).action
 
-    def run_day(self, day, x, rng):
+    def run_day(self, day, x, rng, *, trace=None):
         forecast = day.fcst.to_numpy()
         if not np.array_equal(forecast, self._forecast):
             self._cache.clear()
             self._forecast = forecast.copy()
-        return super().run_day(day, x, rng)
+        return super().run_day(day, x, rng, trace=trace)
