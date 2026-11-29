@@ -16,11 +16,13 @@ from baseline2 import MPCPolicy, complete_days, evaluate as evaluate_mpc, split_
 from definitions import Params, build_hourly, fit_regime_thresholds, label_regimes
 from pbvi import PBVIPlanner
 from pomdp import BeliefPlanner, RegimeModel, evaluate_days
+from sarsop import SARSOPPlanner
 
 
 def replay(task):
     (model_name, method, horizon, cost, accuracy, seed, model, train, test,
-     scale, alert_budget, destination) = task
+     scale, alert_budget, sarsop_max_beliefs, sarsop_max_expansions,
+     destination) = task
     params = Params(k0=alert_budget, kappa=cost, eps=1 - accuracy)
     start = time.perf_counter()
     if model_name == "baseline" and method == "rule":
@@ -30,8 +32,18 @@ def replay(task):
         policy = MPCPolicy(horizon, True, params, scale)
         result = evaluate_mpc(test, train, policy, params, scale, seed)
     else:
-        planner_class = BeliefPlanner if method == "grid" else PBVIPlanner
-        planner = planner_class(model, params, scale, horizon, 16, True)
+        planner_class = {
+            "grid": BeliefPlanner,
+            "pbvi": PBVIPlanner,
+            "sarsop": SARSOPPlanner,
+        }[method]
+        if method == "sarsop":
+            planner = planner_class(
+                model, params, scale, horizon, 16, True,
+                sarsop_max_beliefs, sarsop_max_expansions,
+            )
+        else:
+            planner = planner_class(model, params, scale, horizon, 16, True)
         result = evaluate_days(test, planner.run_day, params, scale, seed)
     result.to_csv(destination)
     return dict(
@@ -67,8 +79,19 @@ def main():
     parser.add_argument("--accuracies", nargs="+", type=float, default=[0.8, 0.9, 1.0])
     parser.add_argument("--horizons", nargs="+", type=int, default=[6, 24])
     parser.add_argument(
+        "--methods", nargs="+", choices=["grid", "pbvi", "sarsop"],
+        default=["grid", "pbvi"],
+    )
+    parser.add_argument("--skip-baselines", action="store_true")
+    parser.add_argument("--sarsop-max-beliefs", type=int, default=32)
+    parser.add_argument("--sarsop-max-expansions", type=int)
+    parser.add_argument(
         "--alert-budget", type=int, default=3,
         help="Maximum purchased alerts per 24-hour day (24 is effectively uncapped).",
+    )
+    parser.add_argument(
+        "--compare-to", type=Path,
+        help="Merge another experiment summary into the saved summary.",
     )
     args = parser.parse_args()
     if args.workers < 1:
@@ -79,6 +102,12 @@ def main():
         parser.error("--accuracies must be nonempty values in [0, 1]")
     if not args.horizons or any(horizon < 1 for horizon in args.horizons):
         parser.error("--horizons must be nonempty positive integers")
+    if not args.methods:
+        parser.error("--methods must contain at least one solver")
+    if args.sarsop_max_beliefs < 1:
+        parser.error("--sarsop-max-beliefs must be positive")
+    if args.sarsop_max_expansions is not None and args.sarsop_max_expansions < 1:
+        parser.error("--sarsop-max-expansions must be positive")
     if not 0 <= args.alert_budget <= 24:
         parser.error("--alert-budget must be an integer between 0 and 24")
     if args.max_days is not None and args.max_days < 1:
@@ -111,22 +140,27 @@ def main():
     for cost in args.alert_costs:
         for accuracy in args.accuracies:
             setting = f"cost{cost:g}_accuracy{accuracy:g}".replace(".", "p")
-            for name, method, horizon, model_name, model in (
-                ("baseline", "rule", 0, "baseline", None),
-                ("baseline", "mpc", 6, "baseline", None),
-                *(
-                    (model_name, method, horizon, model_name, model)
-                    for model_name, model in models.items()
-                    for method in ("grid", "pbvi")
-                    for horizon in args.horizons
-                ),
-            ):
+            experiments = []
+            if not args.skip_baselines:
+                experiments.extend((
+                    ("baseline", "rule", 0, "baseline", None),
+                    ("baseline", "mpc", 6, "baseline", None),
+                ))
+            experiments.extend(
+                (model_name, method, horizon, model_name, model)
+                for model_name, model in models.items()
+                for method in args.methods
+                for horizon in args.horizons
+            )
+            for name, method, horizon, model_name, model in experiments:
                 destination = output / (
                     f"{name}_{method}_h{horizon}_{setting}_seed{args.seed}.csv"
                 )
                 tasks.append((
                     model_name, method, horizon, cost, accuracy, args.seed,
-                    model, train, test, scale, args.alert_budget, destination,
+                    model, train, test, scale, args.alert_budget,
+                    args.sarsop_max_beliefs, args.sarsop_max_expansions,
+                    destination,
                 ))
 
     results = []
@@ -141,7 +175,25 @@ def main():
                   f"unserved={row['mean_unserved']:.6f}, "
                   f"alerts={row['mean_alerts']:.3f}", flush=True)
 
-    summary = pd.DataFrame(results).sort_values(
+    summary = pd.DataFrame(results)
+    comparison_source = None
+    if args.compare_to is not None:
+        comparison_source = args.compare_to.resolve()
+        if not comparison_source.is_file():
+            raise FileNotFoundError(comparison_source)
+        previous = pd.read_csv(comparison_source)
+        previous_root = comparison_source.parent
+        normalized_sources = []
+        for source in previous.source:
+            path = Path(source)
+            if not path.is_file():
+                path = previous_root / path.name
+            if not path.is_file():
+                raise FileNotFoundError(path)
+            normalized_sources.append(str(path.resolve().relative_to(root)))
+        previous["source"] = normalized_sources
+        summary = pd.concat((previous, summary), ignore_index=True)
+    summary = summary.sort_values(
         ["regime_model", "method", "horizon", "alert_cost", "alert_accuracy"]
     )
     summary.to_csv(output / "summary.csv", index=False)
@@ -156,7 +208,7 @@ def main():
     tracked = [root / "model/alert_sensitivity.py", root / "model/baseline1.py",
                root / "model/baseline2.py", root / "model/definitions.py",
                root / "model/pomdp.py", root / "model/pbvi.py",
-               root / "model/regime_hmm.py"]
+               root / "model/regime_hmm.py", root / "model/sarsop.py"]
     metadata = dict(
         train_days=len(set(train.index.date)),
         test_days=len(set(test.index.date)),
@@ -168,6 +220,14 @@ def main():
         alert_error="1 - alert_accuracy; wrong reports are uniform over the other two labels",
         horizons=args.horizons,
         alert_budget=args.alert_budget,
+        methods=args.methods,
+        baselines_included=not args.skip_baselines,
+        sarsop_max_beliefs=args.sarsop_max_beliefs,
+        sarsop_max_expansions=args.sarsop_max_expansions,
+        comparison_source=(
+            str(comparison_source.relative_to(root))
+            if comparison_source is not None else None
+        ),
         seed=args.seed,
         grid_resolution=16,
         source_sha256={
