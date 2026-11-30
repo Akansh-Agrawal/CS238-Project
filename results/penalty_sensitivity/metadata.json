@@ -1,0 +1,24 @@
+{
+  "controllers": [
+    "baseline_rule_0",
+    "baseline_mpc_6",
+    "proxy_grid_24",
+    "proxy_pbvi_24",
+    "hmm_grid_24"
+  ],
+  "unserved_penalties": [
+    250,
+    500,
+    1000,
+    2000
+  ],
+  "alert_budgets": [
+    0,
+    3,
+    24
+  ],
+  "alert_cost": 50,
+  "alert_accuracy": 0.9,
+  "seed": 0,
+  "test_days": 91
+}
