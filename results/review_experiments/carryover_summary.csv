@@ -1,0 +1,5 @@
+environment,policy,days,first_level,last_level,cost,energy_cost,unserved,alerts
+november_holdout,forecast_grid,26,3,0,992.9949654206292,992.9949654206292,0.0,0.0
+november_holdout,rule,26,3,0,994.8678615302747,994.8678615302747,0.0,0.0
+original_replay,forecast_grid,91,3,3,1369.0435421040556,1344.759078062781,0.048568928082548805,0.0
+original_replay,rule,91,3,1,1367.5550047051001,1342.057353850639,0.05099530170892243,0.0

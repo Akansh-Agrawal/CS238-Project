@@ -1,0 +1,66 @@
+{
+  "training_days": 271,
+  "training_mean_load": 23319.77644526445,
+  "thresholds": {
+    "ramp_hi": 0.1096526656105684,
+    "resid_ramp": 0.01362246774426069,
+    "resid_hi": 0.04807739562123661,
+    "load_hi": 28224.158333333333
+  },
+  "cohorts": {
+    "original_replay": {
+      "days": 91,
+      "high_demand_hours": 32
+    },
+    "november_holdout": {
+      "days": 26,
+      "high_demand_hours": 0
+    },
+    "simulation": {
+      "days": 256,
+      "high_demand_hours": 23
+    }
+  },
+  "resolutions": [
+    8,
+    16,
+    32
+  ],
+  "horizon": 24,
+  "params": {
+    "n_levels": 6,
+    "batt_step_mwh": 0.08,
+    "eta": 0.92,
+    "k0": 0,
+    "kappa": 50.0,
+    "lam": 500.0,
+    "eps": 0.1,
+    "load_first": false,
+    "cap_frac": {
+      "0": 1.5,
+      "1": 1.2,
+      "2": 0.9
+    }
+  },
+  "simulation_seed": 238,
+  "bootstrap": {
+    "draws": 3000,
+    "seed": 238,
+    "replay_block": 7,
+    "simulation_block": 1
+  },
+  "runtime": {
+    "numpy": "2.5.4",
+    "pandas": "3.1.0",
+    "scipy": "1.17.1"
+  },
+  "inputs_sha256": {
+    "data/caiso_load_2025-11_to_2026-11.csv": "245108c8d3d665ac8514dc5f0fb7fb083e8eaa9747118275d4f17783953937ec",
+    "data/caiso_load_forecast_2025-11_to_2026-11_complete.csv": "9fe000838c70c9af8d9ebcaee26ce9f6f700160fb03ba8e5b69790c5ccfddcf3",
+    "data/caiso_lmp_rt_5min_2025-11_to_2026-11_complete.csv": "606535d7237e7760bad09e208268904a6c2c79093d1eb7a063a1c33f89f9eccb",
+    "data/holdout_nov2026/load.csv": "fd68d2434544d0d24b99554e9f282182f635324e20de3ec8847710fdaddd7361",
+    "data/holdout_nov2026/forecast.csv": "c2d8848b2ce58c52d46cf51bf54290995b5708fed8e652f856fb326e9e1b5162",
+    "data/holdout_nov2026/lmp.csv": "c0e296e29e4e65e21d2a9be09672ca0bb134f20201fb9eb8020026a459fa10e6"
+  },
+  "script_sha256": "f00d68cded446f8ab91e9666a0d9fdf9c56d31537507a0f853aad3ee1b81c90a"
+}

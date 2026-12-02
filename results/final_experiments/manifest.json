@@ -1,0 +1,388 @@
+{
+  "training": {
+    "days": 271,
+    "start": "2025-11-03",
+    "end": "2026-08-01",
+    "mean_load": 23319.77644526445,
+    "thresholds": {
+      "ramp_hi": 0.1096526656105684,
+      "resid_ramp": 0.01362246774426069,
+      "resid_hi": 0.04807739562123661,
+      "load_hi": 28224.158333333333
+    }
+  },
+  "environments": {
+    "replay": {
+      "days": 91,
+      "high_demand_hours": 32
+    },
+    "simulation": {
+      "days": 256,
+      "high_demand_hours": 23
+    },
+    "stress_simulation": {
+      "days": 1000,
+      "high_demand_hours": 291
+    }
+  },
+  "replay_dates": [
+    "2026-08-02",
+    "2026-10-31"
+  ],
+  "simulation_seeds": {
+    "simulation": 238,
+    "stress_simulation": 239
+  },
+  "stress_proxy_odds_multiplier": 4.0,
+  "stress_cases": {
+    "dates": {
+      "most_high_demand_hours": "2026-09-08",
+      "largest_unserved_gap": "2026-08-23"
+    },
+    "tie_break": "earliest date",
+    "gap_reference": "grid passive minus rule"
+  },
+  "policy_horizon": 24,
+  "grid_resolution": 16,
+  "params": {
+    "n_levels": 6,
+    "batt_step_mwh": 0.08,
+    "eta": 0.92,
+    "k0": 3,
+    "kappa": 50.0,
+    "lam": 500.0,
+    "eps": 0.1,
+    "cap_frac": {
+      "0": 1.5,
+      "1": 1.2,
+      "2": 0.9
+    }
+  },
+  "suites": {
+    "replay": [
+      "rule",
+      "mpc24",
+      "prior",
+      "grid_passive",
+      "grid_paid",
+      "pbvi_paid",
+      "pomcp_128",
+      "pomcp_512",
+      "despot_48",
+      "despot_96",
+      "pomcp_512_no_alerts",
+      "despot_96_no_alerts",
+      "proxy_passive",
+      "proxy_paid"
+    ],
+    "simulation": [
+      "rule",
+      "mpc24",
+      "prior",
+      "grid_passive",
+      "grid_paid",
+      "pbvi_paid",
+      "pomcp_128",
+      "pomcp_512",
+      "despot_48",
+      "despot_96",
+      "pomcp_512_no_alerts",
+      "despot_96_no_alerts",
+      "grid_perfect_proxy",
+      "grid_perfect_latent",
+      "oracle"
+    ],
+    "stress_simulation": [
+      "rule",
+      "prior",
+      "grid_passive",
+      "grid_paid"
+    ]
+  },
+  "policies": {
+    "rule": {
+      "method": "rule",
+      "model": "hmm",
+      "fee": 50.0,
+      "accuracy": 0.9,
+      "budget": 0,
+      "options": [],
+      "seeds": [
+        0
+      ]
+    },
+    "mpc24": {
+      "method": "mpc",
+      "model": "hmm",
+      "fee": 50.0,
+      "accuracy": 0.9,
+      "budget": 0,
+      "options": [],
+      "seeds": [
+        0
+      ]
+    },
+    "prior": {
+      "method": "prior",
+      "model": "hmm",
+      "fee": 50.0,
+      "accuracy": 0.9,
+      "budget": 0,
+      "options": [],
+      "seeds": [
+        0
+      ]
+    },
+    "grid_passive": {
+      "method": "grid",
+      "model": "hmm",
+      "fee": 50.0,
+      "accuracy": 0.9,
+      "budget": 0,
+      "options": [],
+      "seeds": [
+        0
+      ]
+    },
+    "grid_paid": {
+      "method": "grid",
+      "model": "hmm",
+      "fee": 50.0,
+      "accuracy": 0.9,
+      "budget": 3,
+      "options": [],
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    "proxy_passive": {
+      "method": "grid",
+      "model": "proxy",
+      "fee": 50.0,
+      "accuracy": 0.9,
+      "budget": 0,
+      "options": [],
+      "seeds": [
+        0
+      ]
+    },
+    "proxy_paid": {
+      "method": "grid",
+      "model": "proxy",
+      "fee": 50.0,
+      "accuracy": 0.9,
+      "budget": 3,
+      "options": [],
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    "pbvi_paid": {
+      "method": "pbvi",
+      "model": "hmm",
+      "fee": 50.0,
+      "accuracy": 0.9,
+      "budget": 3,
+      "options": [],
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    "oracle": {
+      "method": "oracle",
+      "model": "hmm",
+      "fee": 50.0,
+      "accuracy": 0.9,
+      "budget": 0,
+      "options": [],
+      "seeds": [
+        0
+      ]
+    },
+    "grid_perfect_proxy": {
+      "method": "grid",
+      "model": "hmm",
+      "fee": 0.0,
+      "accuracy": 1.0,
+      "budget": 3,
+      "options": [],
+      "seeds": [
+        0
+      ]
+    },
+    "grid_perfect_latent": {
+      "method": "latent",
+      "model": "hmm",
+      "fee": 0.0,
+      "accuracy": 1.0,
+      "budget": 3,
+      "options": [],
+      "seeds": [
+        0
+      ]
+    },
+    "pomcp_128": {
+      "method": "pomcp",
+      "model": "hmm",
+      "fee": 50.0,
+      "accuracy": 0.9,
+      "budget": 3,
+      "options": [
+        [
+          "trajectories",
+          128
+        ]
+      ],
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    "pomcp_512": {
+      "method": "pomcp",
+      "model": "hmm",
+      "fee": 50.0,
+      "accuracy": 0.9,
+      "budget": 3,
+      "options": [
+        [
+          "trajectories",
+          512
+        ]
+      ],
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    "pomcp_512_no_alerts": {
+      "method": "pomcp",
+      "model": "hmm",
+      "fee": 50.0,
+      "accuracy": 0.9,
+      "budget": 0,
+      "options": [
+        [
+          "trajectories",
+          512
+        ]
+      ],
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    "despot_48": {
+      "method": "despot",
+      "model": "hmm",
+      "fee": 50.0,
+      "accuracy": 0.9,
+      "budget": 3,
+      "options": [
+        [
+          "scenarios",
+          48
+        ],
+        [
+          "expansions",
+          12
+        ]
+      ],
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    "despot_96": {
+      "method": "despot",
+      "model": "hmm",
+      "fee": 50.0,
+      "accuracy": 0.9,
+      "budget": 3,
+      "options": [
+        [
+          "scenarios",
+          96
+        ],
+        [
+          "expansions",
+          32
+        ]
+      ],
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    "despot_96_no_alerts": {
+      "method": "despot",
+      "model": "hmm",
+      "fee": 50.0,
+      "accuracy": 0.9,
+      "budget": 0,
+      "options": [
+        [
+          "scenarios",
+          96
+        ],
+        [
+          "expansions",
+          32
+        ]
+      ],
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    }
+  },
+  "online": {
+    "depth": 4,
+    "exploration": 3.0,
+    "regularization": 0.005,
+    "belief_update": "exact categorical filter; root states sampled independently per decision",
+    "timing": "process CPU time; planner diagnostics exclude daily setup and replay overhead"
+  },
+  "bootstrap": {
+    "seed": 238,
+    "draws": 3000,
+    "replay_block": 7,
+    "simulation_block": 1
+  },
+  "runtime": {
+    "numpy": "2.5.4",
+    "pandas": "3.1.0",
+    "scipy": "1.17.1"
+  },
+  "source_sha256": {
+    "data/caiso_load_2025-11_to_2026-11.csv": "245108c8d3d665ac8514dc5f0fb7fb083e8eaa9747118275d4f17783953937ec",
+    "data/caiso_load_forecast_2025-11_to_2026-11_complete.csv": "9fe000838c70c9af8d9ebcaee26ce9f6f700160fb03ba8e5b69790c5ccfddcf3",
+    "data/caiso_lmp_rt_5min_2025-11_to_2026-11_complete.csv": "606535d7237e7760bad09e208268904a6c2c79093d1eb7a063a1c33f89f9eccb",
+    "model/alert_sensitivity.py": "c807fe425bb27271d6e796a7d5ee733cd0a5a59755c5e68a43b88ce9ffe72aea",
+    "model/baseline1.py": "cb35db7c8a57babeec716d4578534dd24c8ec3996bd1a6d4de616d72ac05045d",
+    "model/baseline2.py": "1e216fcde7c0a10d64cf1bde55d1c5c0a0d904efde370898d34f4c4009a2f535",
+    "model/compare_hmm.py": "2715a0d25d38e98752bb63fab477d328a8d3a9a4c9a595106ad8522c4713e675",
+    "model/definitions.py": "6c2af2eaef1fda2e616ddd602407b4590dda73adef3418ca24399ce00fb6e4e6",
+    "model/final_experiments.py": "2c7eb7fafe5c54aa7f5e78f6d49238bbec31d15088ef34cbb53378e7d0b2f09f",
+    "model/fitted_simulator.py": "b0c2699617dad5f6512b8b29d2db3710be4e38af3ec157fb0c04f05c7772e8bc",
+    "model/information_ablation.py": "255cf594fb1168d27582d0fc06f18f8059ddb276f3314df84aaaa3e94d8c96ea",
+    "model/online_planning.py": "78a2f511ce9a1766f3c769e99188068cd5a063a1bfee3a14a980faf6bf246c51",
+    "model/pbvi.py": "44199536fdae0b2946c405f47fe12fe72525b77e4a237cc767c84c76cff47c8a",
+    "model/pomdp.py": "966cce68a4fb955e9b16f81599095478eb59e9cf334d1f8f6f128b88f62b9ae4",
+    "model/post_milestone.py": "e0a1e0fbfa6470584ffc0e041f8583481567861bdbd89f38c35364d1f32bbcf3",
+    "model/regime_hmm.py": "12cccda903909e87128ef43608d00b4d143d6be16f572d19ddc20644c24515dc",
+    "model/sarsop.py": "435f946f2f225398ef0c4dfe3c3990d8f20611a6e624d157ba0c24a1c321c0d1"
+  }
+}

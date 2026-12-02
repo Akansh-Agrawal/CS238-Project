@@ -85,6 +85,7 @@ class Params:
     kappa: float = 50.0             # alert cost (sweep this)
     lam: float = 500.0              # $/MWh unserved energy (VoLL-like)
     eps: float = 0.1                # alert error prob
+    load_first: bool = False        # require a full charging step from surplus after serving native load
     # purchase cap per regime as fraction of the hour's load. PLACEHOLDERS.
     # HIGH_DEMAND < 1 means you cannot buy your full need -> unserved energy.
     cap_frac: dict = field(default_factory=lambda: {
@@ -101,6 +102,21 @@ def battery_step(x: int, u: Batt, p: Params):
     return x, 0.0                    # hold, or action blocked by limits
 
 
+def settle_dispatch(x: int, u: Batt, load: float, cap: float, p: Params):
+    """Return the settled battery level, purchase, and native load unserved.
+
+    Charging is a full discrete step or is curtailed. In load-first mode the
+    step must fit in the surplus after native load has been served.
+    """
+    x_next, delta = battery_step(x, u, p)
+    charge_limit = max(0., cap - load) if p.load_first else cap
+    if delta > charge_limit:
+        x_next, delta = x, 0.
+    need = max(0., load + delta)
+    purchased = min(need, cap)
+    return x_next, purchased, need - purchased
+
+
 def reward(s: State, a: Action, load_mwh: float, price: float,
            p: Params, load_scale: float = 1.0) -> tuple[float, dict]:
     """Return negative modeled cost in dollars for one hourly step.
@@ -112,11 +128,8 @@ def reward(s: State, a: Action, load_mwh: float, price: float,
         raise ValueError("alert not allowed with k=0")
     if load_scale <= 0:
         raise ValueError("load_scale must be positive")
-    x_next, delta = battery_step(s.x, a.u, p)
-    need = max(0.0, load_mwh + delta)                 # energy to buy
-    cap = p.cap_frac[s.z] * load_mwh                  # market cap in this regime
-    m = min(need, cap)                                # purchased
-    U = need - m                                      # unserved energy
+    cap = p.cap_frac[s.z] * load_mwh
+    x_next, m, U = settle_dispatch(s.x, a.u, load_mwh, cap, p)
     r = -(price * m * load_scale
           + p.lam * U * load_scale
           + p.kappa * a.q)

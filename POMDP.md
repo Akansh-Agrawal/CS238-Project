@@ -92,10 +92,9 @@ backups, as required for PBVI. The default is a fixed set of 153 uniformly
 spaced beliefs; no adaptive belief expansion is performed. The proposal does
 not specify a particular belief-point selection strategy.
 
-Latent-state HMM fitting is now implemented, with separate cost/alert
-calibration to preserve the original replay task. The proposal also calls for
-both fitted-model simulations and real-day replay; a fitted-model simulation
-study and fully observed reference remain future work.
+The [post-milestone experiment](results/post_milestone/README.md) compares
+policies on fitted-HMM simulations and held-out CAISO replay. The simulation
+includes an oracle that observes the current latent state before acting.
 
 ## Reproducing the results
 
@@ -114,4 +113,17 @@ data files.
 ```sh
 PYTHONDONTWRITEBYTECODE=1 python model/compare_hmm.py
 PYTHONDONTWRITEBYTECODE=1 python results/hmm_comparison/summarize.py
+```
+
+## Matched information and online planning experiments
+
+The [final experiments](results/final_experiments/README.md) add the prior-only
+control, the delayed latent-alert ablation, and finite-depth POMCP and DESPOT.
+The benchmark runs on held-out CAISO replay, fitted-HMM simulation, and a
+stress-shifted simulator. The online planners also support standalone replay.
+
+```sh
+python model/pomdp.py --solver pomcp --horizon 24 --allow-alerts --max-days 1
+python model/pomdp.py --solver despot --horizon 24 --allow-alerts --max-days 1
+python model/pomdp.py --solver prior --horizon 24 --max-days 1
 ```

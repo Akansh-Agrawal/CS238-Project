@@ -1,0 +1,17 @@
+{
+  "start_level": 3,
+  "grid_terminal_target": 3,
+  "grid_terminal_price": 34.1324146699467,
+  "load_first": true,
+  "hashes": {
+    "data/caiso_load_2025-11_to_2026-11.csv": "245108c8d3d665ac8514dc5f0fb7fb083e8eaa9747118275d4f17783953937ec",
+    "data/caiso_load_forecast_2025-11_to_2026-11_complete.csv": "9fe000838c70c9af8d9ebcaee26ce9f6f700160fb03ba8e5b69790c5ccfddcf3",
+    "data/caiso_lmp_rt_5min_2025-11_to_2026-11_complete.csv": "606535d7237e7760bad09e208268904a6c2c79093d1eb7a063a1c33f89f9eccb",
+    "data/holdout_nov2026/load.csv": "fd68d2434544d0d24b99554e9f282182f635324e20de3ec8847710fdaddd7361",
+    "data/holdout_nov2026/forecast.csv": "c2d8848b2ce58c52d46cf51bf54290995b5708fed8e652f856fb326e9e1b5162",
+    "data/holdout_nov2026/lmp.csv": "c0e296e29e4e65e21d2a9be09672ca0bb134f20201fb9eb8020026a459fa10e6",
+    "model/carryover_experiment.py": "f51df9913cb40e06d0ba815d4df29a377c3f035b77c13d62b4eb421fe5dd3553",
+    "model/forecast_storage.py": "d287eca1054b4c90f015f28f10f7875fc32a48259c464db4a1eb1e39f77667c2",
+    "model/review_experiments.py": "d07ac603d930050baecec0cf02be588061d63f8b36647ceaf18af6938767ae84"
+  }
+}

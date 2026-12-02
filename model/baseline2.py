@@ -23,6 +23,7 @@ Regime, Batt, State, Action, Params = (
 build_hourly, label_regimes, reward, battery_step = (
     defs.build_hourly, defs.label_regimes, defs.reward, defs.battery_step
 )
+ALERT_TTL = 2
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,26 @@ class ForecastStep:
 class MPCPlan:
     actions: tuple[Action, ...]
     objective: float
+
+
+def alert_likelihood(report: int, error: float) -> np.ndarray:
+    likelihood = np.full(len(Regime), error / (len(Regime) - 1))
+    likelihood[report] = 1 - error
+    return likelihood
+
+
+def condition_forecast(step: ForecastStep, report: int | None, error: float) -> ForecastStep:
+    if report is None:
+        return step
+    posterior = np.asarray(step.regime_probs) * alert_likelihood(report, error)
+    mass = posterior.sum()
+    if mass == 0:
+        return step
+    posterior /= mass
+    return ForecastStep(
+        step.load_mwh, float(posterior @ step.regime_prices), float(posterior @ step.regime_caps),
+        tuple(posterior), step.regime_prices, step.regime_caps,
+    )
 
 
 class MPCPolicy:
@@ -71,6 +92,8 @@ class MPCPolicy:
         if reported_regime is not None:
             self.last_alert = reported_regime
             self.alert_age = 0
+        elif self.alert_age >= ALERT_TTL:
+            self.last_alert = None
 
     def plan(self, state: State, forecast: list[ForecastStep]) -> MPCPlan:
         if not forecast:
@@ -80,49 +103,23 @@ class MPCPolicy:
         actions = (Batt.HOLD, Batt.CHARGE, Batt.DISCHARGE)
         q_values = (0, 1) if self.allow_alerts else (0,)
 
-        def conditioned_steps(
-            remaining: tuple[ForecastStep, ...], posterior: np.ndarray
-        ) -> tuple[ForecastStep, ...]:
-            return tuple(ForecastStep(
-                step.load_mwh,
-                float(posterior @ np.asarray(step.regime_prices)),
-                float(posterior @ np.asarray(step.regime_caps)),
-                tuple(posterior),
-                step.regime_prices,
-                step.regime_caps,
-            ) for step in remaining)
-
-        def alert_outcomes(step: ForecastStep) -> list[tuple[float, np.ndarray]]:
-            prior = np.asarray(step.regime_probs)
-            outcomes = []
-            for reported in range(len(Regime)):
-                likelihood = np.full(len(Regime), p.eps / 2)
-                likelihood[reported] = 1 - p.eps
-                probability = float(prior @ likelihood)
-                if probability == 0:
-                    continue
-                posterior = prior * likelihood / probability
-                outcomes.append((probability, posterior))
-            return outcomes
-
         @lru_cache(maxsize=None)
         def solve(
-            t: int, x: int, k: int, scenario: tuple[ForecastStep, ...]
+            t: int, x: int, k: int, report: int | None, age: int,
         ) -> tuple[float, tuple[Action, ...]]:
-            if t == len(scenario):
+            if t == len(steps):
                 return 0.0, ()
             best: tuple[float, tuple[Action, ...]] | None = None
-            step = scenario[t]
+            step = condition_forecast(steps[t], report, p.eps)
+            next_report = report if age + 1 < ALERT_TTL else None
+            next_age = age + 1 if next_report is not None else ALERT_TTL
             for u in actions:
+                next_x, purchased, unserved = defs.settle_dispatch(
+                    x, u, step.load_mwh, step.expected_cap_frac * step.load_mwh, p,
+                )
                 for q in q_values:
-                    if q and k == 0:
+                    if q and (k == 0 or t + 1 == len(steps)):
                         continue
-                    next_x, delta = battery_step(x, u, p)
-                    need = max(0.0, step.load_mwh + delta)
-                    purchased = min(
-                        need, step.expected_cap_frac * step.load_mwh
-                    )
-                    unserved = need - purchased
                     value = -(
                         step.expected_price * purchased
                         + p.lam * unserved
@@ -132,22 +129,18 @@ class MPCPolicy:
                         expected_future = 0.0
                         tail: tuple[Action, ...] = ()
                         best_branch_value = -np.inf
-                        for probability, posterior in alert_outcomes(step):
-                            updated = scenario[:t + 1] + conditioned_steps(
-                                scenario[t + 1:], posterior
-                            )
-                            branch_value, branch_tail = solve(
-                                t + 1, next_x, k - 1, updated
-                            )
+                        for new_report in range(len(Regime)):
+                            probability = float(np.asarray(step.regime_probs) @ alert_likelihood(new_report, p.eps))
+                            if probability == 0:
+                                continue
+                            branch_value, branch_tail = solve(t + 1, next_x, k - 1, new_report, 0)
                             expected_future += probability * branch_value
                             if branch_value > best_branch_value:
                                 best_branch_value = branch_value
                                 tail = branch_tail
                         future = expected_future
                     else:
-                        future, tail = solve(
-                            t + 1, next_x, k, scenario
-                        )
+                        future, tail = solve(t + 1, next_x, k, next_report, next_age)
                     candidate = (value + future, (Action(u, q),) + tail)
                     # Stable ordering makes HOLD win exact ties over charge and
                     # discharge, which avoids arbitrary battery cycling.
@@ -157,7 +150,9 @@ class MPCPolicy:
                 raise RuntimeError("no feasible MPC action")
             return best
 
-        objective, planned_actions = solve(0, state.x, state.k, steps)
+        current_report = self.last_alert if self.alert_age < ALERT_TTL else None
+        current_age = self.alert_age if current_report is not None else ALERT_TTL
+        objective, planned_actions = solve(0, state.x, state.k, current_report, current_age)
         return MPCPlan(planned_actions, objective)
 
     def act(self, state: State, forecast: list[ForecastStep]) -> Action:
@@ -216,11 +211,6 @@ def make_forecast(
     result: list[ForecastStep] = []
     for _, row in rows.iterrows():
         probabilities = _regime_forecast(train, int(row["hour"]))
-        if alert_y is not None:
-            likelihood = np.full(len(Regime), params.eps / 2)
-            likelihood[alert_y] = 1 - params.eps
-            probabilities = probabilities * likelihood
-            probabilities /= probabilities.sum()
         expected_price = sum(
             probabilities[int(regime)] * price_by_regime.get(int(regime), 0.0)
             for regime in Regime
@@ -229,7 +219,7 @@ def make_forecast(
             probabilities[int(regime)] * params.cap_frac[regime]
             for regime in Regime
         )
-        result.append(ForecastStep(
+        step = ForecastStep(
             load_mwh=float(row["fcst"]) / load_scale,
             expected_price=float(expected_price),
             expected_cap_frac=float(expected_cap),
@@ -239,7 +229,8 @@ def make_forecast(
                 for regime in Regime
             ),
             regime_caps=tuple(float(params.cap_frac[regime]) for regime in Regime),
-        ))
+        )
+        result.append(condition_forecast(step, alert_y, params.eps))
     return result
 
 
@@ -262,7 +253,6 @@ def run_day(
             train,
             load_scale,
             params,
-            policy.last_alert if policy.alert_age < 2 else None,
         )
         action = policy.act(state, forecast)
         load = float(row["load"]) / load_scale

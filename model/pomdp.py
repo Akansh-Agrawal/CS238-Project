@@ -1,8 +1,8 @@
-"""Grid and PBVI POMDP planners for CAISO storage hedging and alert purchases.
+"""POMDP planners for CAISO storage hedging and alert purchases.
 
 Fit a three-state HMM to training observations (or use the proxy-model ablation).
 Plan on the belief simplex and replay with actual load and real-time prices.
-Select the solver with --solver grid (default) or --solver pbvi.
+Select grid (default), PBVI, POMCP, DESPOT, or the prior-only control.
 The day-ahead load forecast is known when planning. An hour's observations
 arrive after acting and describe that hour's regime, before its transition.
 """
@@ -116,6 +116,8 @@ class GridPlan:
 class BeliefPolicy:
     """Shared fitted model, observation timing, costs and replay for belief solvers."""
 
+    supports_charge_curtailment = False
+
     def __init__(
         self, model: RegimeModel, params: Params, load_scale: float,
         horizon: int = 6, grid_resolution: int = 16, allow_alerts: bool = False,
@@ -124,6 +126,8 @@ class BeliefPolicy:
             raise ValueError("horizon, grid resolution and load scale must be positive")
         if not 0 <= params.eps <= 1 or params.kappa < 0:
             raise ValueError("alert error must be in [0, 1] and alert cost nonnegative")
+        if params.load_first and not self.supports_charge_curtailment:
+            raise ValueError("load-first planning requires a charge-outcome model")
         self.model, self.params, self.load_scale = model, params, load_scale
         self.horizon, self.allow_alerts = horizon, allow_alerts
         self.alert_fee = params.kappa / load_scale
@@ -179,6 +183,8 @@ class BeliefPolicy:
             loads = forecasts[:, None, None] * (1 + residuals)
             need = np.maximum(0.0, loads + deltas[:, None])
             caps = p.cap_frac[regime] if sample_caps is None else sample_caps
+            if np.any(caps * loads < deltas[1]):
+                raise ValueError("a purchase cap can curtail charging, which requires a charge-outcome model")
             purchased = np.minimum(need, caps * loads)
             unserved = need - purchased
             sample_costs = prices * purchased + p.lam * unserved
@@ -189,10 +195,20 @@ class BeliefPolicy:
                     "tui,i->tu", sample_costs, self.model.sample_weights[regime])
         return costs[:, self.effective_actions, :]
 
-    def run_day(self, day: pd.DataFrame, x: int, rng: np.random.Generator) -> dict[str, float]:
+    def alert_truth(self, row) -> int:
+        return int(row.z)
+
+    def passive_report(self, row):
+        return None
+
+    def observe_dispatch(self, belief, row, level, action, next_level, report):
+        return self.update(belief, row.hour, Obs(row.resid, row.price, report))
+
+    def run_day(self, day: pd.DataFrame, x: int, rng: np.random.Generator, *, trace=None, costs=None) -> dict[str, float]:
         p, scale = self.params, self.load_scale
         k, belief = p.k0, self.model.initial_belief
-        costs = self.stage_costs(day["fcst"].to_numpy() / scale)
+        if costs is None:
+            costs = self.stage_costs(day["fcst"].to_numpy() / scale)
         # Give each replay hour the same potential alert across policy variants.
         alert_errors = rng.random(len(day)) < p.eps
         incorrect_reports = rng.integers(len(Regime) - 1, size=len(day))
@@ -206,14 +222,17 @@ class BeliefPolicy:
             totals["energy_cost"] += row.price * info["m"] * scale
             totals["unserved"] += info["U"] * scale
             totals["alerts"] += action.q
-            x, k = info["x_next"], info["k_next"]
-            reported = None
+            if trace is not None:
+                trace.append(dict(hour=row.hour, level=x, next_level=info["x_next"],
+                                  action=action.u.name, alert=action.q, unserved=info["U"], belief=belief.copy()))
+            reported = self.passive_report(row)
             if action.q:
-                reported = int(regime)
+                reported = self.alert_truth(row)
                 if alert_errors[t]:
-                    alternatives = [z for z in Regime if z != regime]
+                    alternatives = [z for z in Regime if z != reported]
                     reported = int(alternatives[incorrect_reports[t]])
-            belief = self.update(belief, row.hour, Obs(row.resid, row.price, reported))
+            belief = self.observe_dispatch(belief, row, x, action, info["x_next"], reported)
+            x, k = info["x_next"], info["k_next"]
         return totals
 
 
@@ -236,13 +255,16 @@ class BeliefPlanner(BeliefPolicy):
                         for q in range(1 + allow_alerts))
             for time, transition in model.transitions.items()
         }
+        self._day_costs = None
+        self._day_values = None
 
     def continuation_weights(
         self, beliefs: np.ndarray, transition: np.ndarray, query: int,
     ) -> np.ndarray:
-        probabilities, predicted = observation_branches(
-            beliefs, self.likelihoods[query], transition,
-        )
+        return self.likelihood_weights(beliefs, transition, self.likelihoods[query])
+
+    def likelihood_weights(self, beliefs, transition, likelihoods):
+        probabilities, predicted = observation_branches(beliefs, likelihoods, transition)
         points = predicted[:, :, :2]
         cells = self.triangles.find_simplex(points, tol=1e-10)
         if (cells < 0).any():
@@ -258,23 +280,40 @@ class BeliefPlanner(BeliefPolicy):
                   probabilities[:, :, None] * barycentric)
         return weights
 
+    def _backup(self, values: np.ndarray, costs: np.ndarray, hour: int) -> np.ndarray:
+        weights = self.grid_weights[time_bin(hour)]
+        stage = costs @ self.grid.T
+        continuation = values @ weights[0].T
+        no_alert = stage + continuation[:, self.next_levels, :]
+        if len(values) > 1:
+            continuation = values[:-1] @ weights[1].T
+            with_alert = stage + self.alert_fee + continuation[:, self.next_levels, :]
+            no_alert[1:] = np.minimum(no_alert[1:], with_alert)
+        return no_alert.min(axis=2)
+
+    def _continuation_values(self, costs: np.ndarray, hour: int, k: int) -> np.ndarray:
+        if self.horizon >= 24 and hour == 0 and len(costs) == 24:
+            if not np.array_equal(costs, self._day_costs):
+                budgets = self.params.k0 + 1 if self.allow_alerts else 1
+                values = np.zeros((25, budgets, self.params.n_levels, len(self.grid)))
+                for t in range(23, 0, -1):
+                    values[t] = self._backup(values[t + 1], costs[t], t)
+                self._day_costs, self._day_values = costs.copy(), values
+        if (self._day_costs is not None and len(costs) == 24 - hour
+                and np.array_equal(costs, self._day_costs[hour:])):
+            return self._day_values[hour + 1, :k + 1]
+
+        values = np.zeros((k + 1, self.params.n_levels, len(self.grid)))
+        for offset in range(len(costs) - 1, 0, -1):
+            values = self._backup(values, costs[offset], hour + offset)
+        return values
+
     def plan(
         self, x: int, k: int, hour: int, belief: np.ndarray, costs: np.ndarray,
     ) -> GridPlan:
         costs = self.planning_costs(x, k, hour, belief, costs)
         k = k if self.allow_alerts else 0
-        # Continuation values indexed by alert budget, battery level and belief.
-        values = np.zeros((k + 1, self.params.n_levels, len(self.grid)))
-        for offset in range(len(costs) - 1, 0, -1):
-            weights = self.grid_weights[time_bin(hour + offset)]
-            stage = costs[offset] @ self.grid.T
-            continuation = np.einsum("kxb,gb->kxg", values, weights[0])
-            no_alert = stage + continuation[:, self.next_levels, :]
-            if k:
-                continuation = np.einsum("kxb,gb->kxg", values[:-1], weights[1])
-                with_alert = stage + self.alert_fee + continuation[:, self.next_levels, :]
-                no_alert[1:] = np.minimum(no_alert[1:], with_alert)
-            values = no_alert.min(axis=2)
+        values = self._continuation_values(costs, hour, k)
 
         # The live belief is continuous. Only the continuation is interpolated.
         transition = self.model.transitions[time_bin(hour)]
@@ -321,7 +360,7 @@ def main() -> None:
                         default=data / "caiso_lmp_rt_5min_2025-11_to_2026-11_complete.csv")
     parser.add_argument("--price-location", choices=["average", *PRICE_LOCATIONS], default="average")
     parser.add_argument("--train-frac", type=float, default=0.75)
-    parser.add_argument("--solver", choices=["grid", "pbvi"], default="grid")
+    parser.add_argument("--solver", choices=["grid", "pbvi", "prior", "pomcp", "despot"], default="grid")
     parser.add_argument("--regime-model", choices=["hmm", "proxy"], default="hmm")
     parser.add_argument("--hmm-restarts", type=int, default=5)
     parser.add_argument("--hmm-max-iter", type=int, default=150)
@@ -332,6 +371,11 @@ def main() -> None:
     parser.add_argument("--alert-cost", type=float, default=Params.kappa)
     parser.add_argument("--alert-error", type=float, default=Params.eps)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--planner-seed", type=int, default=0, help="Random seed for online search")
+    parser.add_argument("--search-depth", type=int, default=4, help="POMCP/DESPOT search depth before rollout")
+    parser.add_argument("--trajectories", type=int, default=128, help="POMCP simulations per decision")
+    parser.add_argument("--scenarios", type=int, default=48, help="DESPOT scenarios per decision")
+    parser.add_argument("--expansions", type=int, default=12, help="DESPOT tree expansion cap per decision")
     parser.add_argument("--max-days", type=int, help="Limit held-out replay days for a smoke run")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
@@ -358,18 +402,27 @@ def main() -> None:
             save_model(model, args.hmm_model_out, diagnostics)
     if args.solver == "pbvi":
         from pbvi import PBVIPlanner
-        planner_class = PBVIPlanner
+        planner = PBVIPlanner(model, params, scale, args.horizon, args.grid_resolution, args.allow_alerts)
+    elif args.solver == "prior":
+        from information_ablation import PriorPlanner
+        planner = PriorPlanner(model, params, scale, args.horizon)
+    elif args.solver in ("pomcp", "despot"):
+        from online_planning import DESPOTPlanner, POMCPPlanner
+        planner_class, search_options = (
+            (POMCPPlanner, {"trajectories": args.trajectories}) if args.solver == "pomcp"
+            else (DESPOTPlanner, {"scenarios": args.scenarios, "expansions": args.expansions})
+        )
+        planner = planner_class(model, params, scale, args.horizon, args.allow_alerts,
+                                depth=args.search_depth, seed=[args.planner_seed, 517], **search_options)
     else:
-        planner_class = BeliefPlanner
-    planner = planner_class(model, params, scale, args.horizon, args.grid_resolution,
-                            args.allow_alerts)
+        planner = BeliefPlanner(model, params, scale, args.horizon, args.grid_resolution, args.allow_alerts)
     if args.max_days is not None:
         if args.max_days < 1:
             parser.error("--max-days must be positive")
         dates = sorted(set(test.index.date))[:args.max_days]
         test = test[np.isin(test.index.date, dates)]
     print(f"train days={len(set(train.index.date))}, test days={len(set(test.index.date))}, "
-          f"horizon={args.horizon}, alerts={args.allow_alerts}")
+          f"horizon={args.horizon}, alerts={planner.allow_alerts}")
     result = evaluate_days(test, planner.run_day, params, scale, args.seed)
     summarize(f"{args.solver.upper()} {args.regime_model.upper()} POMDP TEST (H={args.horizon})", result)
     if args.out is not None:

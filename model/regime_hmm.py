@@ -222,26 +222,29 @@ def fit_regime_hmm(train, *, restarts=5, max_iter=150, validation_fraction=.2, t
                        proxy_given_bin, info)
 
 
+def predict_proxy(model, observations, groups):
+    """Predict each hour's proxy label before conditioning on that hour's bin."""
+    calibration = (model.proxy_given_bin if model.proxy_given_bin is not None else
+                   np.broadcast_to(np.eye(3)[:, None, :], (3, model.emissions.shape[1], 3)))
+    emissions = np.einsum("hb,hbz->hz", model.emissions, calibration)
+    transitions = np.array([model.transitions[b] for b in TIME_BINS])
+    beliefs = np.broadcast_to(model.initial_belief, (len(observations), 3))
+    predictions = np.empty((*observations.shape, 3))
+    for hour in range(observations.shape[1]):
+        predictions[:, hour] = beliefs @ emissions
+        posterior = normalize(beliefs * model.emissions[:, observations[:, hour]].T)
+        beliefs = np.einsum("di,dij->dj", posterior, transitions[groups[:, hour]])
+    return predictions
+
+
 def model_diagnostics(model, frame):
     """Causal predictive scores; smoothing is used only during training."""
     y, groups = sequences(frame, model.residual_edges, model.price_edges)
     parameters = HMMParameters(model.initial_belief,
                                np.array([model.transitions[b] for b in TIME_BINS]), model.emissions)
     passive_ll = forward_backward(y, groups, parameters, posterior=False).sum()
-    calibration = (model.proxy_given_bin if model.proxy_given_bin is not None else
-                   np.broadcast_to(np.eye(3)[:, None, :], (3, model.emissions.shape[1], 3)))
-    predictions, observed_labels = [], []
-    for _, day in frame.groupby(frame.index.date):
-        belief = model.initial_belief.copy()
-        for row in day.itertuples():
-            predictions.append(np.einsum("h,hb,hbz->z", belief, model.emissions, calibration))
-            observed_labels.append(row.z)
-            index = encode(pd.DataFrame(dict(resid=[row.resid], price=[row.price])),
-                           model.residual_edges, model.price_edges)[0]
-            posterior = normalize(belief * model.emissions[:, index])
-            belief = posterior @ model.transitions[time_bin(row.hour)]
-    predictions = np.array(predictions)
-    truth = np.eye(3)[np.asarray(observed_labels, int)]
+    predictions = predict_proxy(model, y, groups).reshape(-1, 3)
+    truth = np.eye(3)[frame.z.to_numpy(dtype=int)]
     return dict(passive_log_likelihood_per_hour=float(passive_ll / frame.shape[0]),
                 proxy_brier_score=float(np.square(predictions - truth).sum(axis=1).mean()),
                 high_demand_brier_score=float(np.square(predictions[:, 2] - truth[:, 2]).mean()),
